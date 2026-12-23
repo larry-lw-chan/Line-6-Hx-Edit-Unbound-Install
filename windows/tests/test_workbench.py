@@ -265,6 +265,10 @@ class CatalogTests(unittest.TestCase):
     def test_the_page_gets_each_models_dsp_cost_and_hx_edits_names_for_inputs_and_outputs(self):
         extra = workbench.extras(self.res)
         self.assertEqual(extra['loads']['HD2_DelayOther'], 30.0)
+        # (a model that plays in mono or in stereo: its own figure, and its stereo one, HX Edit's load_stereo)
+        self.assertEqual((extra['loads']['HD2_DelayTest'], extra['loadsStereo']['HD2_DelayTest']), (3.0, 4.0))
+        self.assertEqual(extra['loadsStereo']['HD2_DelayWide'], 4.5)                 # (a stereo-only model: that one is it)
+        self.assertNotIn('HD2_DelayOther', extra['loadsStereo'])                     # (mono only: no stereo version)
         self.assertEqual((extra['inputs'][2], extra['outputs'][6]), ('Guitar', 'XLR'))
         self.assertEqual(extra['captureTabs']['Amp'], ['NAM Amp', 'NAM Amp + cab'])
         kinds = {kind for kind, _ in focus_view.NAM_KINDS}
@@ -1429,6 +1433,12 @@ class ChainChangeTests(unittest.TestCase):
         add = self.view.checked_add
         self.assertEqual(add({'dsp': 0, 'lane': 0, 'place': 1, 'symbol': 'HD2_DelayWide'}),
                          {'action': 'add', 'dsp': 0, 'lane': 0, 'place': 1, 'symbol': 'HD2_DelayWide'})
+        # (HX Edit's Stereo folder's version of a model that plays in mono or in stereo: the switch goes with the add)
+        self.assertEqual(add({'dsp': 0, 'lane': 0, 'place': 1, 'symbol': 'HD2_DelayTest', 'stereo': True}),
+                         {'action': 'add', 'dsp': 0, 'lane': 0, 'place': 1, 'symbol': 'HD2_DelayTest', 'stereo': True})
+        self.assertEqual(add({'dsp': 0, 'lane': 0, 'place': 1, 'symbol': 'HD2_DelayWide', 'stereo': True}),
+                         {'action': 'add', 'dsp': 0, 'lane': 0, 'place': 1, 'symbol': 'HD2_DelayWide'})   # no versions of its own
+        self.assertIsNone(add({'dsp': 0, 'lane': 0, 'place': 1, 'symbol': 'HD2_DelayTest', 'stereo': 'yes'}))
         self.assertEqual(add({'dsp': 1, 'lane': 1, 'place': 7, 'slot': 17}), {'action': 'add', 'dsp': 1, 'lane': 1, 'place': 7, 'slot': 17})
         for refused in ({'dsp': 0, 'lane': 0, 'place': 0, 'symbol': 'HD2_DelayWide'},          # taken
                         {'dsp': 0, 'lane': 1, 'place': 3, 'slot': 17},                          # taken (lane B)

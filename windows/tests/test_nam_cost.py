@@ -34,7 +34,7 @@ def between(whole, start, end):
 class PageCostTests(unittest.TestCase):
     def page_costs(self, expression):
         page = text('workbench.html')
-        piece = between(page, 'const costOf = key => {', '\n// The cost key of a capture')
+        piece = between(page, 'const costOf = (key, stereo) => {', '\n// The cost key of a capture')
         return run_js_source(
             'let costs = ' + json.dumps({NAM: 36, NAM + '#' + DELUXE: 27, NAM + '#' + JCM: 36, 'HD2_Chorus': 4.1}) + ';\n'
             'const catalog = {nam: ["' + NAM + '"], loads: {"' + NAM + '": 36, "HD2_Chorus": 4.5, "HD2_Lead": 25.5}};\n' + piece,
@@ -52,7 +52,7 @@ class PageCostTests(unittest.TestCase):
     def test_p2_whether_a_choice_fits_is_counted_as_hx_edit_counts_it(self):
         page = text('workbench.html')
         facts = between(page, 'function choiceFacts(block, space, item) {', '\n}\n')
-        self.assertIn('need = admitOf(item.symbol);', facts)
+        self.assertIn('need = admitOf(item.symbol, stereo);', facts)
         self.assertIn('need = isNam(block) ? 0 : admitOf(catalog.nam[0]);', facts)
         self.assertEqual(facts.count('full = !inUse && !!space && Number.isFinite(need) && need > space.left + 1e-6;'), 2)
         self.assertIn("'HX Edit needs ' + costText(need) + ' of DSP ' + (block.dsp + 1) + ' free for it, '", facts)
@@ -72,7 +72,7 @@ class ScriptRoomTests(unittest.TestCase):
         self.assertIsNone(room(25.2, None, NAM + '#' + DELUXE))                         # 12:54:32: added
         self.assertIsNone(room(52.2, None, 'HD2_AmpLine6Litigator'))                    # 12:54:44: added
         script = text('focus_view.js')
-        self.assertIn('const costsNow = () => ({admit: estimates, real: measured});', script)
+        self.assertIn('const costsNow = () => ({admit: estimates, real: measured, wide: wideEstimates});', script)
         self.assertEqual(script.count('], costsNow(), '), 3)
 
     def test_p2_hx_edits_refusal_is_said_plainly(self):

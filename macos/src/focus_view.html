@@ -14,7 +14,8 @@
   It asks for things with {name, value} messages: "exit" (back to the normal editor), "select" (a block of the
   chain strip), "set" (a value of the selected block: {dsp, id, key, value, phase}; a drag is "begin",
   "move"..., "end", so that HX Edit keeps it as one step of its undo; anything else is "single"), "model"
-  (another model for the block: {dsp, id, symbol}), "capture" (a capture on the Floor: {dsp, id, slot}),
+  (another model for the block: {dsp, id, symbol}, and stereo: true or false for the version of a model that plays in
+  mono or in stereo, HX Edit's Stereo or Mono folder), "capture" (a capture on the Floor: {dsp, id, slot}),
   "snapshot" (recall one: its place, 0 = snapshot 1), "preset" ("previous", "next" or a number of the list
   it was given), "undo" / "redo" (HX Edit's own), "look" (one change of the look: a block's or the preset's own, or a
   default; focus_view.look_change has the shapes) and "lookSave" (write the file the Floor reads).
@@ -844,12 +845,17 @@ function fillPicker() {
     const h = document.createElement('h3'); h.textContent = kind.name;
     return [h, ...mine.map(captureRow)];
   });
-  const modelRow = (symbol, note) => { const m = catalog.models[symbol];
-    return row(m.name, m.pictures, note, symbol === block.model, () => { ask('model', {dsp: block.dsp, id: block.id, symbol}); closePicker(); }); };
+  // (HX Edit's Stereo folder gives a model that plays in mono or in stereo its stereo version, its Mono folder the mono
+  // one: the choice says which, as the Workbench's picker does)
+  const modelRow = (symbol, note, folder) => { const m = catalog.models[symbol];
+    const version = m.stereo && folder === 'Stereo' ? true : m.stereo && folder === 'Mono' ? false : null;
+    const choice = version === null ? {symbol} : {symbol, stereo: version};
+    const current = symbol === block.model && (version === null || version === (block.stereo === true));
+    return row(m.name, m.pictures, note, current, () => { ask('model', {dsp: block.dsp, id: block.id, ...choice}); closePicker(); }); };
   if (query) {                                                // a search looks through every model and capture
     const found = [];
     for (const group of lists) for (const folder of group.folders) for (const symbol of folder.models) {
-      if (catalog.models[symbol].name.toLowerCase().includes(query)) found.push(modelRow(symbol, group.name + (folder.name ? ', ' + folder.name : '')));
+      if (catalog.models[symbol].name.toLowerCase().includes(query)) found.push(modelRow(symbol, group.name + (folder.name ? ', ' + folder.name : ''), folder.name));
     }
     found.push(...captureRows());
     rows.append(...found.slice(0, 80));
@@ -862,7 +868,7 @@ function fillPicker() {
     const group = lists.find(g => g.name === pickedKind) || lists[0];
     for (const folder of group ? group.folders : []) {
       if (group.folders.length > 1) { const h = document.createElement('h3'); h.textContent = folder.name; rows.append(h); }
-      rows.append(...folder.models.map(symbol => modelRow(symbol, '')));
+      rows.append(...folder.models.map(symbol => modelRow(symbol, '', folder.name)));
     }
   }
 }

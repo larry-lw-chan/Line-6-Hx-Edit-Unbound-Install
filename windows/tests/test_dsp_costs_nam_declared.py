@@ -212,7 +212,7 @@ class DeclaredScriptTests(unittest.TestCase):
 
     def page_costs(self, loads, expression):
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
-        at = page.index('const costOf = key => {')
+        at = page.index('const costOf = (key, stereo) => {')
         piece = page[at:page.index('\n// The cost key of a capture', at)]
         return run_js_source(
             'let costs = ' + json.dumps(OLD_FILE['costs']) + ';\n'
@@ -229,7 +229,7 @@ class DeclaredScriptTests(unittest.TestCase):
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn("const cost = nam ? costOf(costKey(block)) : Number(costs[costKey(block)]);", page)       # the capture panel
         self.assertIn("(nam ? ' (the same for every capture)' : ' (measured)')", page)
-        self.assertIn("const cost = costOf(costKey(block)), view = dsp && dsp[block.dsp]", page)              # Classic+'s capture line
+        self.assertIn("const cost = costOf(costKey(block), stereoBlock(block)), view = dsp && dsp[block.dsp]", page)   # Classic+'s capture line
         self.assertNotIn("costs[catalog.nam[0] + '#' + row.id]", page)                                       # the library's versions
         self.assertNotIn("share1(measured) + ' (measured)'", page)
         script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')

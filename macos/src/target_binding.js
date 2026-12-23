@@ -351,6 +351,26 @@ function installTargetBinding(options = {}) {
     if (result < 0) fail(`write was rejected (${result})`);
     return true;
   }
+  // The version of a model picked from HX Edit's own picker: its Mono folder's or its Stereo folder's. A model that
+  // plays in mono or in stereo has "@stereo" off as a new block (HX Edit's definitions give it a mono "load" and a
+  // stereo "load_stereo"), so the stereo version is that switch on. Written as a knob is: the single-change flag (one
+  // undo step), then once more with the refresh flag for HX Edit's own views (not kept for undo), and read back. The
+  // switch is the only structural key this door takes (fixedKeys): a block that has no @stereo (a stereo-only model,
+  // a mono one) has no stereo version to pick, and is refused here.
+  function setStereo(editor, dsp, blockName, stereo) {
+    if (!editorReady(editor) || ![0, 1].includes(dsp) || !/^block\d{1,2}$/.test(blockName) || typeof stereo !== 'boolean') {
+      fail('unsupported stereo version');
+    }
+    const type = storedType(editor, dsp, blockName, '@stereo', stereo);      // (refused where the block has no switch)
+    if (type !== 11) fail('unsupported stereo version');
+    if (parameter({editor, dsp, blockName}, '@stereo').value === stereo) return true;
+    for (const flags of [WRITE_FLAGS.single, WRITE_FLAGS.refresh]) {
+      const result = writeTyped(editor, dsp, blockName, '@stereo', type, stereo, flags);
+      if (result < 0) fail(`the stereo version was rejected (${result})`);
+    }
+    if (parameter({editor, dsp, blockName}, '@stereo').value !== stereo) fail('the block kept its stereo switch');
+    return true;
+  }
   // A version put on a block that plays in another NAM block (tone_view switchModel): HX Edit gives the new model its
   // defaults, so the knobs both models have are written back as the player had them. All of them as ONE undo step
   // (+0xd4 opens it, +0xd8 closes it with the outcome, the writes inside with flags 0: as addCapture and moveAcross),
@@ -737,7 +757,7 @@ function installTargetBinding(options = {}) {
     }
     return true;
   }
-  return { capture, read, restore, release, peekSlot, peekModel, peekValue, peekGlobal, peekTree, writeTree, recallSnapshot, renameSnapshot, setValue, setValues, setIndex, setModel, addModel, addCapture, undo, redo, canRedo, canUndo,
+  return { capture, read, restore, release, peekSlot, peekModel, peekValue, peekGlobal, peekTree, writeTree, recallSnapshot, renameSnapshot, setValue, setValues, setIndex, setModel, setStereo, addModel, addCapture, undo, redo, canRedo, canUndo,
            removeBlock, moveBlock, moveAcross, moveSplit, selectNode, removeNode, restoreNode };
 }
 

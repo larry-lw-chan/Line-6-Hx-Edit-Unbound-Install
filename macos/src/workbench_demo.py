@@ -263,13 +263,22 @@ class DemoSession:
             symbol = value.get("symbol") if isinstance(value, dict) else None
             if not isinstance(symbol, str) or symbol not in self._offered_models():
                 return self._notice("The model is not in the local HX Edit catalog.")
-            if symbol == block["model"]:
+            version = self._stereo_version(symbol, value)
+            if symbol == block["model"] and (version is None or version == (block.get("stereo") is True)):
                 return self._messages()
             replacement = {**block, "model": symbol}
+            if version is None:
+                replacement.pop("stereo", None)
+            else:
+                replacement["stereo"] = version
             if self._dsp_cost(block["dsp"], extra=replacement, exclude=block) > 75:
                 return self._notice("That model would exceed the demo’s simulated DSP budget of 75 units.")
             self._begin_edit()
             block["model"] = symbol
+            if version is None:
+                block.pop("stereo", None)
+            else:
+                block["stereo"] = version
             self.state["selected"] = {"dsp": block["dsp"], "id": block["id"]}
             self._reset_block_snapshots(block)
             self._sync_selected()
@@ -294,6 +303,20 @@ class DemoSession:
                    for folder in group.get("folders", []) for symbol in folder.get("models", [])}
         return offered or {symbol for symbol, model in self.catalog.get("models", {}).items()
                            if model.get("key") and symbol not in {"HD2_In", "HD2_Out"}}
+
+    def _stereo_version(self, symbol: str, value: object) -> bool | None:
+        """The version of a model picked from HX Edit's Stereo folder (true) or its Mono folder (false), or None for a
+        model that has no @stereo switch of its own: a stereo-only model is stereo, a mono one cannot be."""
+        if not isinstance(value, dict) or not isinstance(value.get("stereo"), bool):
+            return None
+        model = self.catalog.get("models", {}).get(symbol) or {}
+        return value["stereo"] if model.get("stereo") else None
+
+    def _stereo_figure(self, symbol: object, stereo: object) -> float:
+        """What a model costs as a block: its own figure (loads), or for a stereo version its load_stereo."""
+        loads = self.catalog.get("loads", {})
+        figure = self.catalog.get("loadsStereo", {}).get(symbol) if stereo is True else None
+        return float(figure if figure is not None else loads.get(symbol, 0.0))
 
     def _seed_library(self) -> dict:
         import nam_library
@@ -793,6 +816,9 @@ class DemoSession:
         used_ids = {block["id"] for block in self.state["blocks"] if block["dsp"] == dsp}
         ident = next(f"block{index}" for index in range(16) if f"block{index}" not in used_ids)
         block = {"dsp": dsp, "id": ident, "model": symbol, "position": place, "path": lane, "enabled": True}
+        version = self._stereo_version(symbol, value)
+        if version is not None:
+            block["stereo"] = version
         if isinstance(slot, int) and not isinstance(slot, bool):
             block["slot"] = slot
         if self._dsp_cost(dsp, extra=block) > 75:
@@ -866,11 +892,11 @@ class DemoSession:
         for block in self.state["blocks"]:
             if not str(block.get("id", "")).startswith("block") or block is moving or block is exclude or block["dsp"] != dsp:
                 continue
-            total += float(self.catalog.get("loads", {}).get(block.get("model"), 0.0))
+            total += self._stereo_figure(block.get("model"), block.get("stereo"))
         if extra is not None:
-            total += float(self.catalog.get("loads", {}).get(extra.get("model"), 0.0))
+            total += self._stereo_figure(extra.get("model"), extra.get("stereo"))
         if moving is not None:
-            total += float(self.catalog.get("loads", {}).get(moving.get("model"), 0.0))
+            total += self._stereo_figure(moving.get("model"), moving.get("stereo"))
         return total
 
     def _change_route(self, value: object) -> list[dict]:
@@ -1319,11 +1345,14 @@ class DemoSession:
             block = {"dsp": dsp, "id": ident, "model": model, "position": place, "path": lane, "enabled": enabled}
             if sample_capture or sample_ir:
                 block["slot"] = raw["slot"]
+            version = self._stereo_version(model, raw)             # (its stereo version, for a model that has both)
+            if version is not None:
+                block["stereo"] = version
             blocks.append(block)
         if any(sum(1 for block in blocks if block["dsp"] == dsp) > 8 for dsp in (0, 1)):
             return self._notice("Invalid preset JSON: at most eight blocks per DSP.")
         for dsp in (0, 1):
-            if sum(float(self.catalog.get("loads", {}).get(block["model"], 0)) for block in blocks if block["dsp"] == dsp) > 75:
+            if sum(self._stereo_figure(block["model"], block.get("stereo")) for block in blocks if block["dsp"] == dsp) > 75:
                 return self._notice("Invalid preset JSON: the 75-unit DSP budget is exceeded.")
         imported_assignments = self._validate_assignments(blocks, document.get("assignments", {}))
         if imported_assignments is None:

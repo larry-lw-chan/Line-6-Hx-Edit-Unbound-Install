@@ -118,6 +118,9 @@ class OneStepPerChoiceTests(unittest.TestCase):
         block = {'dsp': 0, 'id': 'block2'}
         self.assertTrue(self.repeat(asked, block, {'symbol': 'HD2_DistKinkyBoost'}, 1200))       # the double-click's second
         self.assertFalse(self.repeat(asked, block, {'symbol': 'HD2_DistMinotaur'}, 1200))        # another model: asked
+        # (the same model's other version, its stereo one or its mono one: another choice)
+        self.assertFalse(self.repeat(dict(asked, stereo=False), block, {'symbol': 'HD2_DistKinkyBoost', 'stereo': True}, 1200))
+        self.assertTrue(self.repeat(dict(asked, stereo=True), block, {'symbol': 'HD2_DistKinkyBoost', 'stereo': True}, 1200))
         self.assertFalse(self.repeat(asked, {'dsp': 1, 'id': 'block2'}, {'symbol': 'HD2_DistKinkyBoost'}, 1200))
         self.assertFalse(self.repeat(asked, block, {'symbol': 'HD2_DistKinkyBoost'}, 2600))       # later: asked again
         self.assertFalse(self.repeat(None, block, {'symbol': 'HD2_DistKinkyBoost'}, 1200))
@@ -127,7 +130,9 @@ class OneStepPerChoiceTests(unittest.TestCase):
 
     def test_the_page_and_the_script_ask_once(self):
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
-        self.assertIn("else if (symbol !== block.model && !workbenchSwapRepeat(swapAsked, block, {symbol}, Date.now())) {", page)
+        # (the choice is the model, or its stereo version picked from HX Edit's Stereo folder)
+        self.assertIn("else if ((symbol !== block.model || (version !== null && version !== stereoBlock(block))) &&", page)
+        self.assertIn("!workbenchSwapRepeat(swapAsked, block, choice, Date.now())) {", page)
         self.assertIn("!workbenchSwapRepeat(swapAsked, block, {slot: c.slot}, Date.now())) {", page)
         # (the row clicked shows as in use at once; a refusal redraws the list as it was)
         self.assertIn("choice.classList.add('on'); choice.querySelector('i').textContent = 'in use';", page)

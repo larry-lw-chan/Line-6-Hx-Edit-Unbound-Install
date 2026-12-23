@@ -733,11 +733,20 @@ def ir_parameters(resources):
 
 
 def model_loads(resources):
-    """{model symbol: DSP load} from this copy's HelixModelDefs.bin, as HX Edit sums them; {} if unreadable."""
+    """{model symbol: DSP load} from this copy's HelixModelDefs.bin, as HX Edit sums them; {} if unreadable.
+    A stereo-only model has no mono `load` (the legacy reverbs, Ping Pong, the rotary speakers...): its `load_stereo`
+    is its figure."""
     try:
         definitions = msgpack.unpackb(Path(resources, 'HelixModelDefs.bin').read_bytes())
-        return {str(model['symbolicID\0']).rstrip('\0'): float(model['load\0']) for model in definitions
-                if isinstance(model, dict) and isinstance(model.get('load\0'), (int, float)) and model.get('symbolicID\0')}
+        loads = {}
+        for model in definitions:
+            if not isinstance(model, dict) or not model.get('symbolicID\0'):
+                continue
+            figure = next((model[key] for key in ('load\0', 'load_stereo\0')
+                           if isinstance(model.get(key), (int, float)) and not isinstance(model.get(key), bool)), None)
+            if figure is not None:
+                loads[str(model['symbolicID\0']).rstrip('\0')] = float(figure)
+        return loads
     except (OSError, ValueError, TypeError, KeyError, msgpack.exceptions.ExtraData):
         return {}
 

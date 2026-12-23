@@ -37,7 +37,7 @@ CONTROLS = {
     'sync_note': {'isDiscrete': True, 'format': ['1/1', '1/2']},
     'ir_select': {},
 }
-DELAY = {'symbolicID': 'HD2_DelayTest', 'name': 'Test Delay', 'category': 9, 'params': [
+DELAY = {'symbolicID': 'HD2_DelayTest', 'name': 'Test Delay', 'category': 9, 'load': 3.0, 'load_stereo': 4.0, 'params': [
     {'symbolicID': 'Time', 'name': 'Time', 'min': .02, 'max': 1.8, 'default': .4, 'valueType': 1, 'displayType': 'time_ms_20_1800'},
     {'symbolicID': 'Scale', 'name': 'Scale', 'min': 0.0, 'max': 1.0, 'default': .75, 'valueType': 1, 'displayType': 'percent', 'stereo-only': True},
     {'symbolicID': 'Mix', 'name': 'Mix', 'min': 0.0, 'max': 1.0, 'default': .5, 'valueType': 1, 'displayType': 'percent'},
@@ -83,7 +83,8 @@ def resources(folder):
             {'name': 'All', 'models': [{'id': 'HD2_AmpNAMLite', 'name': 'NAM A2 Lite  ', 'image': 'X.png', 'params': [{'Index': 'Model'}]}]}]}]}
     definitions = [DELAY, NAM, {'symbolicID': 'HD2_In', 'name': 'Input', 'params': []},
                    {'symbolicID': 'HD2_DelayOther', 'name': 'Other Delay', 'load': 30.0, 'params': []},
-                   {'symbolicID': 'HD2_DelayWide', 'name': 'Wide Delay', 'load': 4.5, 'params': []},
+                   # (stereo only: HX Edit's definitions give it load_stereo and no mono load)
+                   {'symbolicID': 'HD2_DelayWide', 'name': 'Wide Delay', 'load_stereo': 4.5, 'params': []},
                    {'symbolicID': 'HD2_DelayHidden', 'name': 'Hidden Delay', 'params': []}]
     (res / 'HelixModelDefs.bin').write_bytes(msgpack.packb(nul(definitions), use_single_float=True))
     (res / 'HX_ModelCatalog.bin').write_bytes(msgpack.packb(nul(tree), use_single_float=True))
@@ -164,14 +165,24 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual((nam['name'], nam['category'], nam['key'], nam['scene']), ('NAM A2 Lite', 'NAM', 'amp', 'stage'))
         self.assertEqual(nam['tint'], [0xB0, 0x70, 0xE0])
 
-    def test_the_lists_a_model_is_chosen_from_are_hx_edits_own_without_repeats(self):
+    def test_the_lists_a_model_is_chosen_from_are_hx_edits_own_folders(self):
         lists = focus_view.catalog(self.res, {})['lists']
         self.assertEqual([group['name'] for group in lists], ['Delay'])           # no Input, no NAM category: those are not models to pick
         self.assertEqual(lists[0]['tint'], [0, 204, 0])
-        # "All" repeats the folders beside it; a model listed again under Stereo is the same model; a hidden one is never offered.
+        # "All" repeats the folders beside it; a model in both Mono and Stereo is that model's two versions (HX Edit's
+        # own Stereo folder, its entry there a tile of the Mono one when HX Edit only points at it: the reverbs'
+        # stereo versions live under Stereo); a hidden one is never offered.
         self.assertEqual(lists[0]['folders'], [{'name': 'Mono', 'models': ['HD2_DelayTest', 'HD2_DelayOther']},
-                                               {'name': 'Stereo', 'models': ['HD2_DelayWide']}])
-        self.assertEqual(focus_view.model_loads(self.res), {'HD2_DelayOther': 30.0, 'HD2_DelayWide': 4.5})
+                                               {'name': 'Stereo', 'models': ['HD2_DelayTest', 'HD2_DelayOther', 'HD2_DelayWide']}])
+        # (a stereo-only model has no mono load: its load_stereo is the figure it costs, as HX Edit counts it)
+        self.assertEqual(focus_view.model_loads(self.res), {'HD2_DelayTest': 3.0, 'HD2_DelayOther': 30.0, 'HD2_DelayWide': 4.5})
+        # (a model that plays in mono or in stereo has both figures: load_stereo is what its stereo version costs, and
+        # its @stereo switch)
+        self.assertEqual(focus_view.model_stereo_loads(self.res), {'HD2_DelayTest': 4.0, 'HD2_DelayWide': 4.5})
+        models = focus_view.catalog(self.res, {})['models']
+        self.assertEqual((models['HD2_DelayTest']['stereo'], models['HD2_DelayOther']['stereo']), (True, False))
+        self.assertIn('HD2_DelayTest', focus_view.frida_options(models)['focusStereo'])
+        self.assertNotIn('HD2_DelayOther', focus_view.frida_options(models)['focusStereo'])
         # (the lists must not disturb the pictures' addresses: a capture's picture comes from these)
         self.assertEqual(focus_view.catalog(self.res, {})['captures']['pictures'], ['https://captures.focus.example/{icon}.png'])
 
@@ -570,6 +581,15 @@ class PaneDriverTests(unittest.TestCase):
         model = lambda symbol, dsp=0, block='block2': self.view.checked_model({'dsp': dsp, 'id': block, 'symbol': symbol})
         self.assertEqual(model('HD2_DelayOther'), {'action': 'model', 'dsp': 0, 'id': 'block2', 'symbol': 'HD2_DelayOther'})
         self.assertEqual(model('HD2_DelayWide', 1, 'block0')['symbol'], 'HD2_DelayWide')      # a NAM block can become a stock one
+        # HX Edit's Stereo folder's version of a model that plays in mono or in stereo (the block is its mono one now): the
+        # same model from that folder flips the switch; a model with no switch of its own has no version to pick.
+        version = lambda symbol, stereo, dsp=0, block='block2': self.view.checked_model({'dsp': dsp, 'id': block, 'symbol': symbol, 'stereo': stereo})
+        self.assertEqual(version('HD2_DelayTest', True),
+                         {'action': 'model', 'dsp': 0, 'id': 'block2', 'symbol': 'HD2_DelayTest', 'stereo': True})
+        self.assertEqual(self.view.checked_model({'dsp': 0, 'id': 'block2', 'symbol': 'HD2_DelayWide', 'stereo': True}),
+                         {'action': 'model', 'dsp': 0, 'id': 'block2', 'symbol': 'HD2_DelayWide'})     # no versions of its own
+        self.assertIsNone(version('HD2_DelayTest', False))                                  # the version it already is
+        self.assertIsNone(version('HD2_DelayTest', 'yes'))                                  # not a version
         for refused in (model('HD2_DelayTest'),                       # the model it already is
                         model('HD2_AmpNAMLite'), model('HD2_In'), model('HD2_Nope'), model(7),
                         model('HD2_DelayOther', 0, 'inputA'), model('HD2_DelayOther', 0, 'block9'), self.view.checked_model(None)):
@@ -856,6 +876,68 @@ class ScriptTests(unittest.TestCase):
         self.assertIsNone(room(None, 'A', 'B'))                                     # no figure from the Floor: HX Edit decides
         self.assertIsNone(room({'used': 54, 'budget': 75}, 'A', 'Unknown'))
 
+    def test_a_block_that_plays_in_mono_or_in_stereo_is_read_with_its_stereo_switch(self):
+        reader = '''(() => { const values = {
+            "0|block0|@model": "HD2_ReverbDoubleTank", "0|block0|@position": 1, "0|block0|@path": 0, "0|block0|@enabled": true,
+            "0|block0|@stereo": true,
+            "0|block1|@model": "HD2_ReverbDoubleTank", "0|block1|@position": 2, "0|block1|@path": 0, "0|block1|@enabled": true,
+            "0|block1|@stereo": false,
+            "0|block2|@model": "HD2_ReverbPlate", "0|block2|@position": 3, "0|block2|@path": 0, "0|block2|@enabled": true };
+          return (dsp, place, key) => values[dsp + "|" + place + "|" + key]; })()'''
+        state = run_js(['focus_view.js'], f'focusSnapshot({reader}, null, {{}}, [], ["HD2_ReverbDoubleTank"])')
+        blocks = {b["id"]: b for b in state["blocks"]}
+        self.assertEqual((blocks["block0"].get("stereo"), blocks["block1"].get("stereo")), (True, False))
+        self.assertNotIn("stereo", blocks["block2"])          # (a stereo-only model has no switch: it always is stereo)
+        plain = run_js(['focus_view.js'], f'focusSnapshot({reader}, null, {{}}, [])')     # no model with a switch: not read
+        self.assertTrue(all("stereo" not in block for block in plain["blocks"]))
+
+    def test_a_stereo_version_costs_its_stereo_figure(self):
+        # HX Edit's definitions: a reverb that plays in mono or in stereo costs 13.75 mono, its load_stereo 14.25 stereo
+        costs = {'admit': {'HD2_ReverbDoubleTank': 13.75}, 'real': {}, 'wide': {'HD2_ReverbDoubleTank': 14.25}}
+        room = lambda used, now, stereo, nowStereo='false': run_js(
+            ['focus_view.js'],
+            f'focusRoom({json.dumps({"used": used, "budget": 75})}, {json.dumps(costs)}, {json.dumps(now)}, '
+            f'"HD2_ReverbDoubleTank", 0, {stereo}, {nowStereo})')
+        # adding: 61 + 13.75 = 74.75 fits; 61 + 14.25 = 75.25 does not
+        self.assertIsNone(room(61, None, 'false'))
+        self.assertEqual(room(61, None, 'true'),
+                         'Not enough room on DSP 1: HX Edit needs 19% of it free for that block, and 19% is free. '
+                         'Remove or change a block on Path 1 first.')
+        self.assertIsNone(room(60, None, 'true'))                  # 60 + 14.25 = 74.25
+        # changing a mono block to its stereo version frees the mono figure (13.75): 74.5 in use + 14.25 = 75.25 - 13.75
+        self.assertIsNone(room(74.5, 'HD2_ReverbDoubleTank', 'true'))
+        self.assertIsNotNone(room(74.7, 'HD2_ReverbDoubleTank', 'true'))
+        # a stereo block back to its mono version frees the stereo figure (14.25), not the mono one (13.75)
+        self.assertIsNone(room(75.2, 'HD2_ReverbDoubleTank', 'false', 'true'))
+        self.assertIsNotNone(room(75.2, 'HD2_ReverbDoubleTank', 'false', 'false'))
+
+    def test_a_stereo_version_is_written_as_the_blocks_own_stereo_switch(self):
+        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        between_script = lambda text, start, end: text[text.index(start):text.index(end, text.index(start))]
+        swap = between_script(script, 'function swap(command) {', 'function change(command) {')
+        # (the room is checked first, then the model changed, then its stereo version set: HX Edit's own value write)
+        self.assertLess(swap.index('focusRoom('), swap.index('targetBinding.setModel('))
+        self.assertLess(swap.index('targetBinding.setModel('), swap.index('targetBinding.setStereo('))
+        self.assertIn('const stereo = stereoModels.includes(next) && typeof command.stereo === \'boolean\' ? command.stereo : null;', swap)
+        self.assertIn('if (stereo !== null && (next !== model || stereo !== wasStereo)) {', swap)
+        self.assertIn('targetBinding.setStereo(editor, block.dsp, block.id, stereo);', swap)
+        # (a block added from HX Edit's Stereo folder: its switch set once a reading shows it, as a capture's slot)
+        add = between_script(script, "if (command.action === 'add') {", '} else if (command.action === \'moveSplit\') {')
+        self.assertIn('if (stereo !== null) addFollow = {dsp: command.dsp, lane: command.lane, place: command.place, model: next,', add)
+        follow = between_script(script, 'function followAdd(blocks) {', 'function previewStepsAt(undoing) {')
+        self.assertIn('if (follow.stereo !== undefined) {', follow)
+        self.assertIn('targetBinding.setStereo(editor, made.dsp, made.id, follow.stereo);', follow)
+        binding = (ROOT / 'target_binding.js').read_text(encoding='utf-8')
+        block = binding[binding.index('function setStereo'):binding.index('function setValues')]
+        # (only a bool, only a chain block, only a block that has the switch, kept as one undo step, and read back)
+        for piece in ("typeof stereo !== 'boolean'", "storedType(editor, dsp, blockName, '@stereo', stereo)",
+                      "if (type !== 11) fail('unsupported stereo version');", '[WRITE_FLAGS.single, WRITE_FLAGS.refresh]',
+                      "fail('the block kept its stereo switch')"):
+            self.assertIn(piece, block)
+        self.assertIn('setStereo,', binding)
+        # (the switch still never goes through the value door: fixedKeys keeps it out of setValue / setValues)
+        self.assertIn("new Set(['@model', '@position', '@path', '@type', '@stereo'])", binding)
+
     def test_a_value_is_written_with_the_flags_hx_edits_own_sliders_use(self):
         binding = (ROOT / 'target_binding.js').read_text(encoding='utf-8')
         self.assertIn('WRITE_FLAGS = Object.freeze({single: 0x80000000, begin: 0x80000001, move: 0x80000003, end: 0x80000002,', binding)
@@ -975,7 +1057,9 @@ class WiringTests(unittest.TestCase):
         shared = (ROOT / 'pane_controls.js').read_text(encoding='utf-8')               # its controls' writes, shared with the Workbench
         self.assertIn('<script src="pane_controls.js"></script>', page)
         self.assertIn("ask('set', {dsp: block.dsp, id: block.id, key, value, phase})", shared)
-        self.assertIn("ask('model', {dsp: block.dsp, id: block.id, symbol})", page)
+        # (another model for the block, or the other version of the same one: HX Edit's Stereo folder's stereo version)
+        self.assertIn("const choice = version === null ? {symbol} : {symbol, stereo: version};", page)
+        self.assertIn("ask('model', {dsp: block.dsp, id: block.id, ...choice})", page)
         self.assertIn("ask('capture', {dsp: block.dsp, id: block.id, slot: c.slot})", page)
         pane = (ROOT / 'focus_view.cs').read_text(encoding='utf-8')
         self.assertIn('args.Cancel = args.Uri != page', pane)            # the pane opens nothing but the page

@@ -513,25 +513,40 @@ def catalog(resources, settings=None):
                           'tint': list(NAM_TINT) if nam else _tint(category.get('color')) if category else list(NEUTRAL),
                           'pictures': pictures, 'picture': own, 'scene': scene_for(key), 'params': params,
                           # what HX Edit can bypass has an "@enabled" switch of its own (an input or an output has none)
-                          'bypass': any(isinstance(p, dict) and p.get('symbolicID') == '@enabled' for p in model.get('params') or [])}
+                          'bypass': any(isinstance(p, dict) and p.get('symbolicID') == '@enabled' for p in model.get('params') or []),
+                          # a model that plays in mono or in stereo has an "@stereo" switch of its own: HX Edit's Mono
+                          # and Stereo folders are its two versions, and a stereo one costs more (load_stereo)
+                          'stereo': any(isinstance(p, dict) and p.get('symbolicID') == '@stereo' for p in model.get('params') or [])}
     used.add('sync_note')
-    # The models a block can be changed to, as HX Edit's own picker groups them. A stereo folder lists the mono
-    # models again (a block keeps being mono or stereo), so only folders with models of their own are kept; "All"
-    # repeats the folders beside it. Inputs, outputs, splits and merges are not models of a block.
+    # The models a block can be changed to, as HX Edit's own picker groups them. A model can be listed in its
+    # category's Mono folder and its Stereo folder both: HX Edit offers both versions of the effect (the Stereo
+    # folder is how a block is given a model's stereo version), and the reverbs' Stereo folder is theirs. An entry
+    # that only points at another folder's tile (use_subcategory: the same model, in this folder too) is that tile.
+    # "All" repeats the folders beside it; inputs, outputs, splits and merges are not models of a block.
     lists = []
     for category in tree.get('categories') or []:
         name = str(category.get('name') or '')
         if name in ('None', 'Favorites', 'Connected Devices', 'Input', 'Output', 'Split', 'Merge') or name.startswith('NAM '):
             continue
-        shelves, seen = [], set()
-        for folder in category.get('subcategories') or [category]:
-            if str(folder.get('name') or '') == 'All' and len(category.get('subcategories') or []) > 1:
+        folders_of = category.get('subcategories') or [category]
+        tiles = {folder.get('id'): {entry['id']: entry for entry in folder.get('models') or []
+                                    if isinstance(entry, dict) and entry.get('id')} for folder in folders_of}
+        shelves = []
+        for folder in folders_of:
+            if str(folder.get('name') or '') == 'All' and len(folders_of) > 1:
                 continue
-            symbols = [entry['id'] for entry in folder.get('models') or []
-                       if isinstance(entry, dict) and entry.get('id') in models and entry.get('name')
-                       and not entry.get('hidden')       # HX Edit's own picker leaves these out
-                       and entry['id'] not in NAM_ENGINES and entry['id'] not in seen]
-            seen.update(symbols)                           # (a model listed again under Stereo is the same model)
+            symbols = []
+            for entry in folder.get('models') or []:
+                if not isinstance(entry, dict) or not entry.get('id'):
+                    continue
+                tile = entry
+                if entry.get('use_subcategory') is not None or not entry.get('name'):
+                    tile = (tiles.get(entry.get('use_subcategory'), {}).get(entry['id'])
+                            or listed.get(entry['id'], (None, {}))[1])
+                symbol = str(entry['id'])
+                if (symbol in models and tile.get('name') and not tile.get('hidden')     # HX Edit's own picker leaves these out
+                        and symbol not in NAM_ENGINES and symbol not in symbols):
+                    symbols.append(symbol)
             if symbols:
                 shelves.append({'name': str(folder.get('name') or '') if folder is not category else '', 'models': symbols})
         if shelves:
@@ -551,18 +566,42 @@ def catalog(resources, settings=None):
 
 
 def model_loads(resources):
-    """{model: DSP load} as HX Edit counts it (HelixModelDefs.bin), for checking a DSP's room before a model is changed."""
+    """{model: DSP load} as HX Edit counts it (HelixModelDefs.bin) for a block as HX Edit makes it, for checking a
+    DSP's room before a model is changed and what a block costs. A model's figure is its own (`load`); one that is
+    stereo only has no mono figure in HX Edit's definitions (the legacy reverbs, Ping Pong, the rotary speakers...):
+    its `load_stereo` is what it costs. (A model that plays in mono or in stereo has @stereo off as a new block;
+    model_stereo_loads has the stereo figure.)
+    """
+    return {symbol: mono if mono is not None else stereo
+            for symbol, (mono, stereo) in _loads(resources).items() if mono is not None or stereo is not None}
+
+
+def model_stereo_loads(resources):
+    """{model: DSP load in stereo} as HX Edit counts it (HelixModelDefs.bin's load_stereo): what a model with an
+    @stereo switch of its own costs with it on, and a stereo-only model costs always (model_loads has that one). A
+    model HX Edit gives no load_stereo is absent: it has no stereo version (or no figure at all)."""
+    return {symbol: stereo for symbol, (_, stereo) in _loads(resources).items() if stereo is not None}
+
+
+def _loads(resources):
+    """{model: (its mono `load`, its stereo `load_stereo`)} of HelixModelDefs.bin, each None where HX Edit has none."""
     try:
         definitions = _clean(msgpack.unpackb((Path(resources) / 'HelixModelDefs.bin').read_bytes()))
     except (OSError, ValueError, msgpack.exceptions.ExtraData):
         return {}
-    return {model['symbolicID']: float(model['load']) for model in definitions
-            if isinstance(model, dict) and model.get('symbolicID') and isinstance(model.get('load'), (int, float))}
+
+    def figure(value):
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+    return {model['symbolicID']: (figure(model.get('load')), figure(model.get('load_stereo')))
+            for model in definitions if isinstance(model, dict) and model.get('symbolicID')}
 
 
 def frida_options(models):
-    """What focus_view.js needs: the value names to read for each model, and the NAM engines."""
-    names = {}
+    """What focus_view.js needs: the value names to read for each model, the NAM engines, and the models with an
+    "@stereo" switch of their own (their blocks' stereo state is read, and set when HX Edit's picker's Stereo or
+    Mono folder picks that version of the model)."""
+    names, stereo = {}, []
     for symbol, model in models.items():
         keys = []
         for p in model['params']:
@@ -570,7 +609,9 @@ def frida_options(models):
             if p.get('sync'):
                 keys += [p['sync']['switch'], p['sync']['note']]
         names[symbol] = keys
-    return {'focusParameters': names, 'focusNamEngines': list(NAM_ENGINES)}
+        if model.get('stereo'):
+            stereo.append(symbol)
+    return {'focusParameters': names, 'focusNamEngines': list(NAM_ENGINES), 'focusStereo': sorted(stereo)}
 
 
 def write_notify(settings=None):
@@ -652,7 +693,7 @@ class FocusView:
 
     def frida_options(self):
         return {**frida_options(self.catalog()['models']), 'focusWriteNotify': write_notify(self.settings),
-                'focusLoads': model_loads(self.resources)}
+                'focusLoads': model_loads(self.resources), 'focusStereoLoads': model_stereo_loads(self.resources)}
 
     def receive(self, value):
         """A message from focus_view.js. True when it was one of this pane's."""
@@ -828,15 +869,34 @@ class FocusView:
 
     def checked_model(self, value):
         """The page's request to change a block's model, as the command for focus_view.js, or None: only a block
-        of the chain (not an input, an output, the split or the join), and only a model HX Edit's picker offers."""
+        of the chain (not an input, an output, the split or the join), and only a model HX Edit's picker offers.
+        {dsp, id, symbol, stereo?}: a model with an @stereo switch of its own comes in two versions, HX Edit's Stereo
+        folder's (stereo true) and its Mono folder's (false); the same model from the other folder only flips it."""
         block = self._block(value)
         symbol = value.get('symbol') if isinstance(value, dict) else None
         if not block or not str(block.get('id', '')).startswith('block') or not isinstance(symbol, str):
             return None
         offered = {s for group in self.catalog()['lists'] for folder in group['folders'] for s in folder['models']}
-        if symbol not in offered or symbol == block.get('model'):
+        if symbol not in offered or not self._stereo_ok(value):
             return None
-        return {'action': 'model', 'dsp': block['dsp'], 'id': block['id'], 'symbol': symbol}
+        stereo = self._stereo(symbol, value)
+        if symbol == block.get('model') and (stereo is None or stereo == (block.get('stereo') is True)):
+            return None
+        command = {'action': 'model', 'dsp': block['dsp'], 'id': block['id'], 'symbol': symbol}
+        return {**command, 'stereo': stereo} if stereo is not None else command
+
+    @staticmethod
+    def _stereo_ok(value):
+        """Whether a page request asks a version at all, or asks one as true or false: {stereo: 'yes'} is refused."""
+        return not (isinstance(value, dict) and 'stereo' in value and not isinstance(value['stereo'], bool))
+
+    def _stereo(self, symbol, value):
+        """The version of a model the page picked, true (HX Edit's Stereo folder) or false (its Mono folder), or None
+        for a model that has no @stereo switch of its own: a stereo-only model is stereo, a mono one cannot be."""
+        if not isinstance(value, dict) or not isinstance(value.get('stereo'), bool):
+            return None
+        model = self.catalog()['models'].get(symbol) or {}
+        return value['stereo'] if model.get('stereo') else None
 
     def checked_capture(self, value):
         """The page's request to put a capture on a block, or None: a capture that is on the Floor (by its slot), on a
@@ -877,7 +937,10 @@ class FocusView:
         symbol, slot = value.get('symbol'), value.get('slot')
         if isinstance(symbol, str) and slot is None:
             offered = {s for group in self.catalog()['lists'] for folder in group['folders'] for s in folder['models']}
-            return {**command, 'symbol': symbol} if symbol in offered else None
+            if symbol not in offered or not self._stereo_ok(value):
+                return None
+            stereo = self._stereo(symbol, value)
+            return {**command, 'symbol': symbol, **({'stereo': stereo} if stereo is not None else {})}
         state = self.state if isinstance(self.state, dict) else {}
         on_floor = {c.get('slot') for c in state.get('captures') or [] if isinstance(c, dict)}
         whole = not isinstance(slot, bool) and isinstance(slot, int) and 1 <= slot <= 127

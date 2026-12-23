@@ -296,8 +296,10 @@ function workbenchSecondClick(last, key, now) {
 }
 
 function workbenchSwapRepeat(asked, block, choice, now) {
+  // (the same model's other version, its stereo one from HX Edit's Stereo folder or its mono one from Mono, is another
+  // choice: asked)
   return !!asked && !!block && !!choice && asked.dsp === block.dsp && asked.id === block.id && now - asked.at < WORKBENCH_SWAP_REPEAT_MS &&
-    (choice.symbol ? asked.symbol === choice.symbol : asked.slot === choice.slot);
+    (choice.symbol ? asked.symbol === choice.symbol && (asked.stereo ?? null) === (choice.stereo ?? null) : asked.slot === choice.slot);
 }
 
 function workbenchRedo(track, at, preset, redoing) {

@@ -24,9 +24,11 @@ const FOCUS_BLOCKS = 16;
 const FOCUS_IR_MODEL = /^HD2_ImpulseResponse\d{3,4}[A-Za-z]*$/;
 
 // The preset as the pane draws it, from a reader peek(dsp, place, key). Pure: tests run it on a fake reader.
-//   blocks: [{dsp, id, model, position, path, enabled, slot}] (slot: a NAM block's capture slot)
+//   blocks: [{dsp, id, model, position, path, enabled, slot, stereo}] (slot: a NAM block's capture slot; stereo: a
+//   model with an @stereo switch of its own: that switch on)
 //   selected: {dsp, id} or null; values: the selected block's {parameter: value}
-function focusSnapshot(peek, cursor, parameters, namEngines) {
+// stereoModels: the models with an @stereo switch of their own (focus_view.frida_options).
+function focusSnapshot(peek, cursor, parameters, namEngines, stereoModels) {
   const blocks = [];
   for (const dsp of [0, 1]) {
     const places = [...FOCUS_ENDS, ...Array.from({length: FOCUS_BLOCKS}, (_, index) => 'block' + index)];
@@ -38,6 +40,11 @@ function focusSnapshot(peek, cursor, parameters, namEngines) {
       block.position = Number.isInteger(position) ? position : null;
       block.path = path === 1 ? 1 : 0;
       block.enabled = peek(dsp, id, '@enabled') !== false;
+      // (a model that plays in mono or in stereo: its stereo version costs HX Edit's load_stereo, not its load)
+      if ((stereoModels || []).includes(model)) {
+        const stereo = peek(dsp, id, '@stereo');
+        if (typeof stereo === 'boolean') block.stereo = stereo;
+      }
       // Where an input takes its signal and an output sends it (HX Edit's input_type / output_type lists), and the
       // split's and the mixer's own settings: the Workbench draws the routing from them.
       const route = id.startsWith('input') ? peek(dsp, id, '@input') : id.startsWith('output') ? peek(dsp, id, '@output') : undefined;
@@ -232,22 +239,29 @@ function focusGridStep(job, seen, now, landed = 1000, latest = 5000) {
 // and the catalog agree (Litigator 17 / 17, Archetype Clean 23.0 / 23.05); so do NAM blocks on the Floor's current
 // firmware, whose meter counts declared costs (2026-11-27, 807b4dbb: Deluxe Reverb 32.4 at 3250), so a NAM block is
 // never measured (focusMeasured) and what it frees is its declared figure too.
-// costs: {admit: HX Edit's figures by model, real: what the meter measured by model}; a plain map is taken as both.
+// costs: {admit: HX Edit's figures by model, real: what the meter measured by model, wide: HX Edit's stereo figures
+// (load_stereo) by model}; a plain map is taken as both. stereo: the block asked is the model's stereo version (its
+// @stereo switch on), which costs wide's figure where HX Edit has one; nowStereo: the block it replaces is one.
 // now / next: cost keys (focusCostKey). null when it fits or cannot be known; else the words for the user.
-function focusRoom(view, costs, now, next, dsp) {
+function focusRoom(view, costs, now, next, dsp, stereo, nowStereo) {
   if (!view || typeof view.used !== 'number' || typeof view.budget !== 'number') return null;
   const admit = (costs && costs.admit) || costs || {}, real = (costs && costs.real) || costs || {};
+  const wide = (costs && costs.wide) || {};
   const base = key => String(key).split('#')[0];
   const number = value => { const n = Number(value); return Number.isFinite(n) ? n : NaN; };
   // (what the block replaced uses on the meter: its model's measured figure, else HX Edit's. A capture's key, a NAM
   // block's, is never measured: it uses its model's declared figure, admit, as every NAM block does)
   const uses = key => {
     if (key == null) return 0;
-    const own = String(key).includes('#') ? NaN : number(real[key]);
+    const capture = String(key).includes('#');
+    const wideFigure = nowStereo && !capture ? number(wide[base(key)]) : NaN;
+    if (Number.isFinite(wideFigure)) return wideFigure;
+    const own = capture ? NaN : number(real[key]);
     return Number.isFinite(own) ? own : number(admit[base(key)]) || 0;
   };
+  const stereoFigure = stereo && !String(next).includes('#') ? number(wide[base(next)]) : NaN;
   const declared = number(admit[base(next)]);
-  const cost = Number.isFinite(declared) ? declared : number(real[next]);
+  const cost = Number.isFinite(stereoFigure) ? stereoFigure : Number.isFinite(declared) ? declared : number(real[next]);
   if (!Number.isFinite(cost)) return null;
   const free = view.budget - view.used + uses(now);
   if (Math.round((cost - free) * 10) / 10 <= 0) return null;
@@ -507,6 +521,9 @@ function installFocusView(options, parts) {
     try { focusChainProbe(base); } catch (error) { send({type: 'toneTrace', reason: 'chain-probe', stage: 'failed', error: String(error.message)}); }
   }
   const parameters = options.focusParameters || {}, namEngines = options.focusNamEngines || ['HD2_AmpNAMLite'];
+  // (the models that play in mono or in stereo: their blocks' @stereo switch is read, and set when HX Edit's picker's
+  // Stereo or Mono folder picks that version of the model)
+  const stereoModels = Array.isArray(options.focusStereo) ? options.focusStereo : [];
   const widgetOrigin = new NativeFunction(base.add(0x3b7e00), 'pointer', ['pointer', 'pointer'], 'thiscall');
   const point = Memory.alloc(8);
   const SFVC = 0x73667663, EDVW = 0x65647677, MAIN = 0x6d61696e;
@@ -632,9 +649,10 @@ function installFocusView(options, parts) {
   // HX Edit's own sliders are shown what the pane has set (target_binding "refresh"), unless turned off.
   const notify = options.focusWriteNotify !== false;
   const estimates = options.focusLoads || {};
+  const wideEstimates = options.focusStereoLoads || {};     // (HX Edit's load_stereo: a stereo version's figure)
   let measured = {};          // {type: 'focusCommand', action: 'costs'}: what the Workbench has measured so far
   // (HX Edit's own figures for what a new block needs, and what the meter measured for what a block uses: focusRoom)
-  const costsNow = () => ({admit: estimates, real: measured});
+  const costsNow = () => ({admit: estimates, real: measured, wide: wideEstimates});
   const chainBlock = /^block\d{1,2}$/, modelSymbol = /^[A-Za-z0-9_]{3,64}$/;
   function swap(command) {
     // Another model, or a capture, for a block of the chain: refused with a word by the DSP meter when the DSP
@@ -649,15 +667,26 @@ function installFocusView(options, parts) {
     const model = fresh && typeof fresh.model === 'string' ? fresh.model : block.model;
     const isNam = namEngines.includes(model);
     const next = command.action === 'capture' ? (isNam ? model : namEngines[0]) : command.symbol;
-    if (next === model && (command.action !== 'capture' || (fresh && fresh.index === command.slot))) {
+    // The version picked from HX Edit's picker (its Stereo folder true, its Mono folder false): a model with an
+    // @stereo switch of its own has both, a stereo-only or a mono model has none.
+    const stereo = stereoModels.includes(next) && typeof command.stereo === 'boolean' ? command.stereo : null;
+    const wasStereo = block.stereo === true;
+    if (next === model && (command.action !== 'capture' || (fresh && fresh.index === command.slot)) &&
+        (stereo === null || stereo === wasStereo)) {
       send({type: 'toneTrace', reason: 'focus-view', stage: 'swap-same', action: command.action, to: next});
       return;
     }
-    if (next !== model) {
+    if (next !== model || (stereo !== null && stereo !== wasStereo)) {
       const full = focusRoom(typeof dspLoadsNow === 'undefined' ? null : dspLoadsNow[block.dsp], costsNow(), focusCostKey(block.model, block.slot, onFloor),
-                             command.action === 'capture' ? focusCostKey(next, command.slot, onFloor) : next, block.dsp);
+                             command.action === 'capture' ? focusCostKey(next, command.slot, onFloor) : next, block.dsp, stereo === true, wasStereo);
       if (full) { send({type: 'dspNotice', text: full}); send({type: 'toneTrace', reason: 'focus-view', stage: 'swap-no-room'}); return; }
-      targetBinding.setModel(editor, block.dsp, block.id, next);
+      if (next !== model) targetBinding.setModel(editor, block.dsp, block.id, next);
+      // (a new model comes with its own @stereo default: the version picked sets it, as HX Edit's picker does; the same
+      // model from the other folder flips it)
+      if (stereo !== null && (next !== model || stereo !== wasStereo)) {
+        targetBinding.setStereo(editor, block.dsp, block.id, stereo);
+        send({type: 'toneTrace', reason: 'focus-view', stage: 'swap-stereo', to: next, stereo});
+      }
     }
     // A NAM block's capture at once: left on slot 1 (a plain IR) it would silence the Floor (tone_view drop-replace).
     if (command.action === 'capture') {
@@ -731,8 +760,11 @@ function installFocusView(options, parts) {
       if (occupied(command.dsp, command.lane, command.place)) { send({type: 'dspNotice', text: 'That place is no longer empty.'}); return; }
       // (a slot alone: a capture, on NAM's engine; a slot with an IR model: an IR block with that IR)
       const next = command.slot && !command.symbol ? namEngines[0] : command.symbol;
+      // (the stereo version of a model with an @stereo switch of its own: the block is added, then the switch is set,
+      // as its slot is on a capture, once a reading shows it at its place)
+      const stereo = stereoModels.includes(next) && typeof command.stereo === 'boolean' ? command.stereo : null;
       const full = focusRoom(typeof dspLoadsNow === 'undefined' ? null : dspLoadsNow[command.dsp], costsNow(), null,
-                             command.slot && !command.symbol ? focusCostKey(next, command.slot, onFloor) : next, command.dsp);
+                             command.slot && !command.symbol ? focusCostKey(next, command.slot, onFloor) : next, command.dsp, stereo === true);
       if (full) { send({type: 'dspNotice', text: full}); send({type: 'toneTrace', reason: 'focus-view', stage: 'add-no-room'}); return; }
       if (command.slot) {
         // a capture: the block and its slot as one undo step (target_binding addCapture); its slot set later, as a
@@ -747,7 +779,12 @@ function installFocusView(options, parts) {
           finish(editor, command.dsp, made, 'Index', command.slot);
           send({type: 'toneTrace', reason: 'focus-view', stage: 'add-capture-one-step', slot: command.slot, undo: [before, added, undoIndex()]});
         } else addFollow = {dsp: command.dsp, lane: command.lane, place: command.place, slot: command.slot, model: next, until: Date.now() + ADD_FOLLOW_MS};
-      } else targetBinding.addModel(editor, command.dsp, command.lane, command.place, next);
+      } else {
+        targetBinding.addModel(editor, command.dsp, command.lane, command.place, next);
+        // (its stereo version, as a capture's slot below: the switch set once a reading shows the block at its place)
+        if (stereo !== null) addFollow = {dsp: command.dsp, lane: command.lane, place: command.place, model: next,
+                                         stereo, until: Date.now() + ADD_FOLLOW_MS};
+      }
     } else if (command.action === 'moveSplit') {
       // The split or the mixer to another gap of lane A (target_binding moveSplit: HX Edit's own move, one undo step).
       const node = (known || []).find(item => item.dsp === command.dsp && item.id === command.id);
@@ -870,12 +907,20 @@ function installFocusView(options, parts) {
     send({type: 'toneTrace', reason: 'focus-view', stage: 'move-down', dsp: follow.dsp, place: follow.place, waited: now - follow.at, meter: !!arrived});
   }
   function followAdd(blocks) {
-    // The capture's slot on the block just added, once a full reading shows it at its place.
+    // The capture's slot, or the stereo version, on the block just added, once a full reading shows it at its place.
     if (!addFollow) return;
     if (Date.now() > addFollow.until) { send({type: 'toneTrace', reason: 'focus-view', stage: 'add-follow-lost'}); addFollow = null; return; }
     const made = focusAddMade(blocks, addFollow, namEngines);
     if (!made) return;
     const follow = addFollow; addFollow = null;
+    if (follow.stereo !== undefined) {
+      // (its stereo version picked from HX Edit's Stereo folder, or its mono one from Mono: the block's @stereo switch,
+      // as HX Edit's own picker sets it; nothing when the block already has it so)
+      targetBinding.setStereo(editor, made.dsp, made.id, follow.stereo);
+      changed = true;
+      send({type: 'toneTrace', reason: 'focus-view', stage: 'add-stereo-set', stereo: follow.stereo});
+      if (follow.slot === undefined) return;
+    }
     targetBinding.setIndex(editor, made.dsp, made.id, follow.slot);
     finish(editor, made.dsp, made.id, 'Index', follow.slot);
     changed = true;
@@ -1075,7 +1120,7 @@ function installFocusView(options, parts) {
       const began = Date.now(), peek = (dsp, place, key) => targetBinding.peekValue(editor, dsp, place, key);
       let state = !changed && known && began - knownAt < FULL_MS ? focusValues(peek, known, shown, parameters, namEngines) : null;
       const full = !state;
-      if (full) { state = focusSnapshot(peek, shown, parameters, namEngines); knownAt = began; changed = false; }
+      if (full) { state = focusSnapshot(peek, shown, parameters, namEngines, stereoModels); knownAt = began; changed = false; }
       known = state.blocks;
       if (full && addFollow) { try { followAdd(known); } catch (error) { addFollow = null; send({type: 'toneTrace', reason: 'focus-view', stage: 'add-follow-failed', error: String(error.message)}); } }
       if (downFollow) {

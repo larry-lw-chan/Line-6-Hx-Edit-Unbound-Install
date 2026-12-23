@@ -2,9 +2,13 @@ import unittest
 
 import contextlib
 import json
+import tempfile
 import threading
 import unittest
 import urllib.request
+from pathlib import Path
+
+import msgpack
 
 import workbench_demo
 
@@ -221,6 +225,111 @@ class DemoStateTests(unittest.TestCase):
             self.assertIn(decoded["wrapper"]["schema"], ("L6Bundle", "L6PresetBundle"))
             names = helix_native.preset_names(decoded["payload"])
             self.assertGreater(len(names), 500)
+
+
+def hx_edit_resources(folder):
+    """A tiny HX Edit res folder: the Reverb category with HX Edit's own Mono, Stereo and Legacy folders, and the
+    models the demo preset is built from. The legacy reverbs are stereo only: HX Edit's definitions give them
+    load_stereo and no mono load. (Keys and strings end with a NUL, as HX Edit's msgpack files do.)"""
+    res = Path(folder) / "res"
+    (res / "icons_models").mkdir(parents=True)
+    (res / "icons_models" / "FX_Reverb.png").write_bytes(b"png")
+
+    def nul(value):
+        if isinstance(value, dict):
+            return {nul(key): nul(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [nul(item) for item in value]
+        return value + "\0" if isinstance(value, str) else value
+
+    def tile(symbol, name):
+        return {"id": symbol, "name": name, "image": "FX_Reverb.png", "params": []}
+
+    tree = {"categories": [
+        {"name": "Reverb", "id": 7, "color": "0x00CCCC", "subcategories": [
+            {"name": "Mono", "id": 4, "models": [tile("HD2_ReverbDoubleTank", "Double Tank"), tile("HD2_ReverbNonLinear", "Nonlinear")]},
+            # (HX Edit points at the Mono folder's tiles for the reverbs it offers in Stereo too)
+            {"name": "Stereo", "id": 5, "models": [{"id": "HD2_ReverbDoubleTank", "use_subcategory": 4},
+                                                   tile("HD2_ReverbNonLinear", "Nonlinear")]},
+            {"name": "Legacy", "id": 6, "models": [tile("HD2_ReverbPlate", "Plate")]}]},
+        {"name": "Amp", "id": 1, "color": "0xCC0000", "subcategories": [
+            {"name": "Guitar", "id": 1, "models": [tile("HD2_AmpUSDeluxeVib", "US Deluxe Vib")]}]},
+        {"name": "Cab", "id": 2, "color": "0xCC8800", "subcategories": [
+            {"name": "Single", "id": 7, "models": [tile("HD2_Cab1x12USDeluxe", "1x12 US Deluxe")]}]},
+        {"name": "Delay", "id": 5, "color": "0x00CC00", "subcategories": [
+            {"name": "Mono", "id": 4, "models": [tile("HD2_DelaySimpleDelay", "Simple Delay")]}]},
+        {"name": "Input", "id": 18, "color": "0x989898", "models": [tile("HD2_In", "Input")]},
+        {"name": "Output", "id": 19, "color": "0x989898", "models": [tile("HD2_Out", "Output")]}]}
+
+    def definition(symbol, category, name, load=None, load_stereo=None, switch=False):
+        entry = {"symbolicID": symbol, "name": name, "category": category, "params": []}
+        if load is not None:
+            entry["load"] = load
+        if load_stereo is not None:
+            entry["load_stereo"] = load_stereo
+        if switch:                                                       # (plays in mono or in stereo: an @stereo switch)
+            entry["params"] = [{"symbolicID": "@stereo", "name": "Stereo", "min": False, "max": True,
+                                "default": False, "valueType": 2}]
+        return entry
+
+    definitions = [definition("HD2_AmpUSDeluxeVib", 1, "US Deluxe Vib", 25.2),
+                   definition("HD2_Cab1x12USDeluxe", 2, "1x12 US Deluxe", 7.2),
+                   definition("HD2_DelaySimpleDelay", 9, "Simple Delay", 3.32, 4.55, switch=True),
+                   definition("HD2_ReverbNonLinear", 10, "Nonlinear", 23.0, 25.5, switch=True),
+                   definition("HD2_ReverbDoubleTank", 10, "Double Tank", 13.75, 14.25, switch=True),
+                   definition("HD2_ReverbPlate", 10, "Plate", None, 7.93),     # (stereo only: no mono load, no switch)
+                   definition("HD2_In", 0, "Input"), definition("HD2_Out", 0, "Output")]
+    (res / "HelixModelDefs.bin").write_bytes(msgpack.packb(nul(definitions), use_single_float=True))
+    (res / "HX_ModelCatalog.bin").write_bytes(msgpack.packb(nul(tree), use_single_float=True))
+    (res / "HelixControls.json").write_text("{}", encoding="utf-8")
+    return res
+
+
+class DemoCatalogTests(unittest.TestCase):
+    """The catalog the Workbench demo is built from: HX Edit's own files (focus_view.catalog, workbench.extras)."""
+
+    def test_a_reverb_has_its_stereo_version_and_a_stereo_only_one_its_dsp(self):
+        with tempfile.TemporaryDirectory() as folder:
+            found, _ = workbench_demo.make_catalog(hx_edit_resources(folder))
+        folders = {shelf["name"]: shelf["models"] for group in found["lists"] if group["name"] == "Reverb"
+                   for shelf in group["folders"]}
+        # HX Edit's own Reverb folders: the reverbs that can be mono in Mono, the same ones in Stereo (that folder is
+        # how a block is given a reverb's stereo version), the stereo-only legacy ones under Legacy.
+        self.assertEqual(list(folders), ["Mono", "Stereo", "Legacy"])
+        self.assertEqual(folders["Mono"], ["HD2_ReverbDoubleTank", "HD2_ReverbNonLinear"])
+        self.assertEqual(folders["Stereo"], ["HD2_ReverbDoubleTank", "HD2_ReverbNonLinear"])
+        self.assertEqual(folders["Legacy"], ["HD2_ReverbPlate"])
+        # A stereo-only model costs its load_stereo (a model with both figures costs its own, @stereo off).
+        self.assertAlmostEqual(found["loads"]["HD2_ReverbPlate"], 7.93, places=3)
+        self.assertAlmostEqual(found["loads"]["HD2_ReverbDoubleTank"], 13.75, places=3)
+        self.assertAlmostEqual(found["loadsStereo"]["HD2_ReverbDoubleTank"], 14.25, places=3)
+        # (the demo preset's own reverb is a legacy one: its DSP is counted, not left out)
+        session = workbench_demo.DemoSession(found)
+        self.assertEqual(next(block for block in session.state["blocks"] if block["id"] == "block3")["model"], "HD2_ReverbPlate")
+        self.assertAlmostEqual(session._dsp_cost(0), 25.2 + 7.2 + 3.32 + 7.93, places=3)
+
+    def test_a_reverb_takes_its_stereo_version_from_hx_edits_stereo_folder_and_costs_load_stereo(self):
+        with tempfile.TemporaryDirectory() as folder:
+            found, _ = workbench_demo.make_catalog(hx_edit_resources(folder))
+        session = workbench_demo.DemoSession(found)
+        block = next(block for block in session.state["blocks"] if block["id"] == "block3")
+        mono_cost = session._dsp_cost(0, exclude=block)
+        self.assertAlmostEqual(mono_cost, 25.2 + 7.2 + 3.32, places=3)
+        # HX Edit's Stereo folder gives a reverb that plays in mono or in stereo its stereo version (the block's own
+        # @stereo switch on): the demo counts what HX Edit counts for it, load_stereo (14.25, not 13.75)
+        changed = session.handle({"name": "model", "value": {"dsp": 0, "id": "block3", "symbol": "HD2_ReverbDoubleTank", "stereo": True}})
+        self.assertEqual(changed[0]["type"], "state")
+        self.assertEqual((block["model"], block.get("stereo")), ("HD2_ReverbDoubleTank", True))
+        self.assertAlmostEqual(session._dsp_cost(0), mono_cost + 14.25, places=3)
+        # its Mono folder's version is the same model with the switch off: 13.75
+        session.handle({"name": "model", "value": {"dsp": 0, "id": "block3", "symbol": "HD2_ReverbDoubleTank", "stereo": False}})
+        self.assertEqual(block.get("stereo"), False)
+        self.assertAlmostEqual(session._dsp_cost(0), mono_cost + 13.75, places=3)
+        # a model that has no such switch (a stereo-only legacy reverb) has no versions to pick: it is what it is
+        session.handle({"name": "model", "value": {"dsp": 0, "id": "block3", "symbol": "HD2_ReverbPlate", "stereo": True}})
+        self.assertEqual(block["model"], "HD2_ReverbPlate")
+        self.assertNotIn("stereo", block)
+        self.assertAlmostEqual(session._dsp_cost(0), mono_cost + 7.93, places=3)
 
 
 @contextlib.contextmanager

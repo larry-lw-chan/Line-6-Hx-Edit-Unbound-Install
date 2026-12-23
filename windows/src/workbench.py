@@ -44,8 +44,11 @@ def route_names(resources):
 
 def extras(resources):
     """What the Workbench draws with beyond Focus Mode's catalog: each model's DSP cost (HelixModelDefs.bin, the units
-    of the Floor's own meter), the input and output names, and which capture kinds each category offers."""
-    return {'loads': focus_view.model_loads(resources), **route_names(resources),
+    of the Floor's own meter) as HX Edit makes a block of it, its stereo figure (load_stereo: a model's Stereo folder
+    version, and a stereo-only model's own), the input and output names, and which capture kinds each category
+    offers."""
+    return {'loads': focus_view.model_loads(resources), 'loadsStereo': focus_view.model_stereo_loads(resources),
+            **route_names(resources),
             'captureTabs': {name: list(kinds) for name, kinds in CAPTURE_TABS.items()}}
 
 
