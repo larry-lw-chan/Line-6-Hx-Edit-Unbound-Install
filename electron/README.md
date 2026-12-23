@@ -102,6 +102,16 @@ The build ad-hoc signs the app (`scripts/after-pack.js`) so it starts on Apple S
 "unidentified developer" right-click → Open on Intel. A Developer ID (`CSC_LINK`/`CSC_NAME`) or notarisation is the
 player's own step for distribution.
 
+### Dependencies and `npm audit`
+
+`npm audit` reports nothing: `electron-builder@26.18.0` (and its `app-builder-lib`, `dmg-builder`,
+`electron-builder-squirrel-windows`, `@electron/universal`, `node-gyp`) still asks for `minimatch@^9|^10`,
+`semver@~7.7.3` and `tar@^7`, whose patched releases only exist in newer majors (`minimatch@11.0.8+`, `semver@7.8.6`,
+`tar@8.1+`). `overrides` in `package.json` pins those three to the patched versions; all three keep the APIs used
+(`minimatch`, `Minimatch`, `tar.extract`, `tar.create`, the `semver` 7 API), and a full `bash scripts/build-macos.sh`
+runs with them. When electron-builder's own ranges move to patched versions, the `overrides` block can be dropped —
+`npm audit` will say so.
+
 ## The live HX Edit NAM session (Apple Silicon)
 
 **File → Live HX Edit NAM…** starts `macos/src/start-hx-edit-nam-macos.py` with the app's bundled runtime: it launches a

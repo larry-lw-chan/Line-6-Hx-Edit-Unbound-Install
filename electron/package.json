@@ -18,6 +18,19 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch": "^11.0.22",
+      "semver": "^7.8.6",
+      "tar": "^8.1.12"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.22"
+    },
+    "node-gyp": {
+      "tar": "^8.1.12"
+    }
+  },
   "build": {
     "appId": "com.hxeditunbound.desktop",
     "productName": "HX Edit Unbound",
@@ -61,5 +74,8 @@
       "allowToChangeInstallationDirectory": true,
       "perMachine": false
     }
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true
   }
 }
