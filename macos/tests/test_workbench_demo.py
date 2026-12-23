@@ -54,6 +54,15 @@ class DemoStateTests(unittest.TestCase):
             self.assertEqual(session.handle(request)[0]["type"], "notice")
             self.assertEqual(session.state["values"]["Drive"], before)
 
+    def test_selecting_a_block_answers_with_its_state_not_a_refusal(self):
+        session = workbench_demo.DemoSession(catalog())
+        blocks = [block for block in session.state["blocks"] if block["id"].startswith("block")]
+        for block in blocks:
+            messages = session.handle({"name": "select", "value": {"dsp": block["dsp"], "id": block["id"]}})
+            self.assertEqual([message["type"] for message in messages], ["state", "dsp"])
+            self.assertEqual(session.state["selected"], {"dsp": block["dsp"], "id": block["id"]})
+        self.assertEqual(session.handle({"name": "select", "value": {"dsp": 0, "id": "block99"}})[0]["type"], "notice")
+
     def test_chain_bypass_snapshots_and_history_are_simulated(self):
         session = workbench_demo.DemoSession(catalog())
         session.handle({"name": "assign", "value": {"dsp": 0, "id": "block0", "field": "controller", "key": "Drive", "value": 1}})
@@ -156,24 +165,24 @@ class DemoStateTests(unittest.TestCase):
     def test_offline_page_keeps_side_rails_and_uses_a_local_tone_catalog(self):
         page = workbench_demo.offline_page((workbench_demo.ROOT / "workbench.html").read_text(encoding="utf-8"))
         self.assertIn("const OLD_PAGES = new Set();", page)
-        self.assertIn("TONE3000 · sélection de démo", page)
+        self.assertIn("TONE3000 · demo selection", page)
         self.assertIn("demoTone", page)
-        self.assertIn("Accordeur", page)
+        self.assertIn("Microphone tuner", page)
         self.assertIn("navigator.mediaDevices.getUserMedia", page)
-        self.assertIn("Télécharger le preset de démo en JSON", page)
+        self.assertIn("Download the demo preset as JSON", page)
         self.assertNotIn("nav[aria-label=\"Library\"] button", page)
 
     def test_embedded_page_is_the_app_s_page_without_the_browser_banner_or_file_inputs(self):
         page = workbench_demo.embedded_page((workbench_demo.ROOT / "workbench.html").read_text(encoding="utf-8"))
         self.assertIn("const OLD_PAGES = new Set();", page)
-        self.assertIn("TONE3000 · sélection de démo", page)
+        self.assertIn("TONE3000 · demo selection", page)
         self.assertIn("demoTone", page)
         self.assertIn("disableHardwareNavigation", page)
         self.assertIn("window.chrome && window.chrome.webview", page)
         # the app's preload is the page's host: no banner, no file inputs, no Tuner of its own
         self.assertNotIn("demo-banner", page)
         self.assertNotIn("window.chrome.webview = webview", page)
-        self.assertNotIn("Accordeur microphone", page)
+        self.assertNotIn("Microphone tuner", page)
         self.assertNotIn("webkitdirectory", page)
 
     def test_only_local_focus_asset_urls_are_rewritten(self):

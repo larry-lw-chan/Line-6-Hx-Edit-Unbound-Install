@@ -45,7 +45,9 @@ npm start
 
 In a checkout the app uses, in order:
 
-* the backend in `electron/vendor/backend` if `scripts/bundle-backend.py` has been run, else `macos/` (same layout);
+* the backend sources in `macos/` — the live files, always; the copy inside `electron/vendor/backend` is only for the
+  packaged app (set `HX_EDIT_UNBOUND_BACKEND="$PWD/electron/vendor/backend"` to run that bundled layout on purpose,
+  which is also how the live session's `gadget.dylib` / `tone-browser-macos.dylib` are picked up in a checkout);
 * the Python in `vendor/backend/runtime` if bundled, else a `.venv` in the project or in an existing install, else
   `python3` on the PATH — each checked for `msgpack` and `Pillow`;
 * HX Edit 3.82's `res` folder (`/Applications/Line6/HX Edit.app/Contents/Resources` and the usual places); if it is
@@ -63,7 +65,7 @@ HX_EDIT_UNBOUND_PYTHON=/path/to/python3 npm start
 |---|---|
 | `HX_EDIT_UNBOUND_PYTHON` | the Python to run the backend with (tried first) |
 | `HX_EDIT_UNBOUND_RESOURCES` | HX Edit 3.82's `res` folder (wins over the saved choice) |
-| `HX_EDIT_UNBOUND_BACKEND` | the backend folder to use (instead of `vendor/backend` or `macos/`) |
+| `HX_EDIT_UNBOUND_BACKEND` | the backend folder to use (instead of `macos/` in a checkout, or the packaged `backend/`) |
 | `HX_EDIT_UNBOUND_DEVTOOLS=1` | View → Developer Tools and Reload in a packaged build |
 
 ## Tests

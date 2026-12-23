@@ -183,18 +183,18 @@ class DemoSession:
 
     def _handle(self, request: object) -> list[dict]:
         if not isinstance(request, dict) or not isinstance(request.get("name"), str):
-            return self._notice("Requête de démo invalide.")
+            return self._notice("Invalid demo request.")
         name, value = request["name"], request.get("value")
         if name == "floor":
             if isinstance(value, dict) and value.get("do") == "refresh":
                 return [{"type": "floor", "floor": {"demo": True, "packs": [], "choice": None}}]
-            return self._notice("Les art packs Floor ne sont pas appliqués au matériel en mode démo.")
+            return self._notice("Floor art packs are not applied to the hardware in demo mode.")
         if name not in EDITABLE_ACTIONS:
             if name == "save":
-                return self._notice("Sauvegarde désactivée en démo : rien n’est écrit sur le Floor.")
+                return self._notice("Saving is disabled in the offline demo: nothing is written to the Floor.")
             if name in {"floor", "tray", "levels", "library", "choose", "clear", "export"}:
-                return self._notice("Utilise les commandes JSON du bandeau; cette action matérielle est désactivée.")
-            return self._notice("Action indisponible dans cette démo hors ligne.")
+                return self._notice("Use the import and export commands; this hardware action is disabled in the offline demo.")
+            return self._notice("This action is not available in the offline demo.")
 
         if name == "undo":
             return self._history_step(undo=True)
@@ -213,7 +213,7 @@ class DemoSession:
         if name == "look":
             return self._change_look(value)
         if name == "lookSave":
-            return self._notice("Floor look conservé uniquement dans la session de démo.")
+            return self._notice("Floor look is kept in the demo session only.")
         if name == "library":
             return self._edit_library(value)
         if name == "levels":
@@ -233,7 +233,7 @@ class DemoSession:
                 self._apply_snapshot()
                 self._commit_edit()
                 return self._messages()
-            return self._notice("Snapshot de démo invalide.")
+            return self._notice("Invalid demo snapshot.")
 
         if name == "add":
             return self._add_block(value)
@@ -254,19 +254,20 @@ class DemoSession:
 
         block = self._find_block(value, chain_only=name != "select")
         if block is None:
-            return self._notice("Bloc absent du preset de démonstration.")
+            return self._notice("The block is not in the demo preset.")
         if name == "select":
             self.state["selected"] = {"dsp": block["dsp"], "id": block["id"]}
             self._sync_selected()
+            return self._messages()
         elif name == "model":
             symbol = value.get("symbol") if isinstance(value, dict) else None
             if not isinstance(symbol, str) or symbol not in self._offered_models():
-                return self._notice("Modèle absent du catalogue HX Edit local.")
+                return self._notice("The model is not in the local HX Edit catalog.")
             if symbol == block["model"]:
                 return self._messages()
             replacement = {**block, "model": symbol}
             if self._dsp_cost(block["dsp"], extra=replacement, exclude=block) > 75:
-                return self._notice("Le modèle dépasserait le budget DSP simulé de 75 unités.")
+                return self._notice("That model would exceed the demo’s simulated DSP budget of 75 units.")
             self._begin_edit()
             block["model"] = symbol
             self.state["selected"] = {"dsp": block["dsp"], "id": block["id"]}
@@ -276,9 +277,9 @@ class DemoSession:
             return self._messages()
         elif name == "set":
             if not isinstance(value, dict) or self.state["selected"] != {"dsp": block["dsp"], "id": block["id"]}:
-                return self._notice("Sélectionne le bloc avant de modifier ses paramètres.")
+                return self._notice("Select the block before editing its parameters.")
             return self._set_value(block, value)
-        return self._notice("Action indisponible dans cette démo hors ligne.")
+        return self._notice("This action is not available in the offline demo.")
 
     def _find_block(self, value: object, chain_only: bool = True) -> dict | None:
         if not isinstance(value, dict):
@@ -323,11 +324,11 @@ class DemoSession:
 
         name = Path(filename).name
         if not name.lower().endswith(".nam") or not data:
-            return self._notice("Choisis un fichier .nam valide.")
+            return self._notice("Choose a valid .nam file.")
         try:
             nam_library.check_nam(data)
         except ValueError as error:
-            return self._notice(f"Fichier NAM refusé: {error}")
+            return self._notice(f"NAM file refused: {error}")
 
         identity = hashlib.sha256(data).hexdigest()
         if identity not in self.demo_library_entries:
@@ -343,7 +344,7 @@ class DemoSession:
                           if (base / "helix-lt-nam" / "tools" / "nam2ir.py").is_file()), None)
         if converter is None:
             return self._library_message() + self._notice(
-                f"{name} ajouté à la bibliothèque temporaire de démo. Conversion Floor indisponible: nam2ir.py est absent.")
+                f"{name} was added to the temporary demo library. Floor conversion is unavailable: nam2ir.py is missing.")
 
         import tempfile
         try:
@@ -355,25 +356,25 @@ class DemoSession:
         except (OSError, ValueError, FileNotFoundError) as error:
             detail = str(error)
             if "no 3-channel WaveNet" in detail:
-                detail = ("Ce NAM complet n’est pas compatible directement avec le convertisseur A2 Lite, qui accepte "
-                          "uniquement les modèles WaveNet 3 canaux. Le raffinement vers Lite nécessite torch et "
-                          "neural-amp-modeler, absents de cet environnement.")
+                detail = ("This full NAM is not directly compatible with the A2 Lite converter, which accepts "
+                          "3-channel WaveNet models only. Refining to Lite needs torch and "
+                          "neural-amp-modeler, which are not in this environment.")
             return self._library_message() + self._notice(
-                f"{name} ajouté à la bibliothèque temporaire de démo, mais non converti pour le Floor. {detail}")
+                f"{name} was added to the temporary demo library but was not converted for the Floor. {detail}")
         self.demo_nam_bytes[identity + ".wav"] = wav_data
         return self._library_message() + self._notice(
-            f"{name} ajouté à la bibliothèque temporaire de démo; conversion A2 Lite testée en WAV 48 kHz. "
-            "La démo n’écrit pas sur le Floor.")
+            f"{name} was added to the temporary demo library; the A2 Lite conversion was tested as a 48 kHz WAV. "
+            "The demo does not write to the Floor.")
 
     def import_demo_picture(self, value: object) -> list[dict]:
         if not isinstance(value, dict) or not isinstance(value.get("id"), str) or value["id"] not in self.demo_library_entries:
-            return self._notice("Capture de démo introuvable pour cette image.")
+            return self._notice("That demo capture was not found for this picture.")
         try:
             data = base64.b64decode(value.get("data", ""), validate=True)
         except (ValueError, TypeError):
-            return self._notice("Image invalide.")
+            return self._notice("Invalid image.")
         if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) > 4 * 1024 * 1024:
-            return self._notice("Choisis une image PNG de moins de 4 Mo.")
+            return self._notice("Choose a PNG image under 4 MB.")
         identity = "demo_pic_" + hashlib.sha256(data).hexdigest()[:16]
         self.demo_pictures[identity] = "data:image/png;base64," + base64.b64encode(data).decode("ascii")
         self.demo_library_entries[value["id"]]["icon"] = identity
@@ -406,7 +407,7 @@ class DemoSession:
                                          self.catalog.get("scenes", {}), self.catalog.get("pictures", {}),
                                          self.catalog.get("models", {}))
         if not changed:
-            return self._notice("Ce changement de scène n’est pas disponible pour ce preset.")
+            return self._notice("That scene change is not available for this preset.")
         self.demo_settings.update(changed)
         self.look = focus_view.look_view(self.demo_settings)
         return [{"type": "look", "look": copy.deepcopy(self.look)}]
@@ -420,7 +421,7 @@ class DemoSession:
             return self._library_message()
         checked = workbench.checked_library(value, self.demo_library_entries)
         if checked is None:
-            return self._notice("Cette modification de bibliothèque ne s’applique pas à l’échantillon local.")
+            return self._notice("That library change does not apply to the local demo sample.")
         action, identity, choice = checked
         if action == "remove":
             self.demo_library_entries.pop(identity, None)
@@ -443,7 +444,7 @@ class DemoSession:
                 if entry.get("icon") == choice:
                     entry.pop("icon", None)
         else:
-            return self._notice("Cette action de bibliothèque est réservée au contenu local de la démo.")
+            return self._notice("That library action is for the demo’s local content only.")
         return self._library_message()
 
     def _sync_capture_slot(self, identity: str, slot: int):
@@ -457,11 +458,11 @@ class DemoSession:
     def _apply_library_capture(self, identity: str) -> list[dict]:
         entry = self.demo_library_entries.get(identity)
         if entry is None:
-            return self._notice("Capture absente de la bibliothèque de démo.")
+            return self._notice("The capture is not in the demo library.")
         selected = self.state.get("selected")
         block = self._find_block(selected) if isinstance(selected, dict) else None
         if block is None:
-            return self._notice("Sélectionne un bloc de la chaîne pour lui affecter une capture.")
+            return self._notice("Select a block in the chain to assign a capture to it.")
         slot = next(iter(entry.get("irSlots", [])), None)
         if slot is None:
             used = {item.get("slot") for item in self.state.get("captures", []) + self.state.get("irs", [])}
@@ -471,7 +472,7 @@ class DemoSession:
 
     def _library_floor_action(self, value: object) -> list[dict]:
         if not isinstance(value, dict):
-            return self._notice("Action de bibliothèque invalide.")
+            return self._notice("Invalid library action.")
         doing, identity = value.get("do"), value.get("arg")
         if doing == "open" and value.get("page") == "library":
             return [{"type": "session", "kind": "status", "data": {
@@ -487,28 +488,28 @@ class DemoSession:
             return result
         if doing == "pick" and isinstance(identity, str) and identity in self.demo_library_entries:
             self.tone_preview = identity
-            return self._notice("Aperçu visuel sélectionné. La démo ne produit aucun son.")
+            return self._notice("Visual preview selected. The demo plays no sound.")
         if doing == "end":
             self.tone_preview = None
-            return self._notice("Aperçu de démo terminé.")
+            return self._notice("Demo preview ended.")
         if doing == "floorRemove" and isinstance(identity, str) and identity in self.demo_library_entries:
             entry = self.demo_library_entries[identity]
             slots = list(entry.get("irSlots", []))
             used = {block.get("slot") for block in self.state["blocks"] if isinstance(block.get("slot"), int)}
             if used.intersection(slots):
-                return self._notice("Un bloc du preset de démonstration utilise encore ce slot.")
+                return self._notice("A block in the demo preset still uses this slot.")
             self.state["captures"] = [capture for capture in self.state["captures"] if capture.get("slot") not in slots]
             entry["irSlots"], entry["rememberedSlots"] = [], []
             return self._messages() + self._library_message()
-        return self._notice("Cette action nécessite le Floor ou le moteur audio.")
+        return self._notice("That action needs the Floor or the audio engine.")
 
     def _clear_demo_slots(self, value: object) -> list[dict]:
         slots = value.get("slots") if isinstance(value, dict) else None
         if not isinstance(slots, list) or not slots or any(isinstance(slot, bool) or not isinstance(slot, int) for slot in slots):
-            return self._notice("Slots de démo invalides.")
+            return self._notice("Invalid demo slots.")
         used = {block.get("slot") for block in self.state["blocks"] if isinstance(block.get("slot"), int)}
         if used.intersection(slots):
-            return self._notice("Un bloc du preset de démonstration utilise encore ce slot.")
+            return self._notice("A block in the demo preset still uses this slot.")
         self.state["captures"] = [item for item in self.state["captures"] if item.get("slot") not in slots]
         self.state["irs"] = [item for item in self.state["irs"] if item.get("slot") not in slots]
         for entry in self.demo_library_entries.values():
@@ -599,7 +600,7 @@ class DemoSession:
     def _history_step(self, undo: bool) -> list[dict]:
         source, target = (self._undo, self._redo) if undo else (self._redo, self._undo)
         if not source:
-            return self._notice("Aucune modification de démo à annuler." if undo else "Aucune modification de démo à rétablir.")
+            return self._notice("There is no demo change to undo." if undo else "There is no demo change to redo.")
         target.append((copy.deepcopy(self.state), copy.deepcopy(self.snapshot_values), copy.deepcopy(self.demo_assignments)))
         self.state, self.snapshot_values, self.demo_assignments = source.pop()
         self.state["undoAt"] = max(0, int(self.state.get("undoAt", 0)) - 1) if undo else int(self.state.get("undoAt", 0)) + 1
@@ -609,50 +610,50 @@ class DemoSession:
 
     def _edit_assignment(self, value: object) -> list[dict]:
         if not isinstance(value, dict):
-            return self._notice("Affectation de démonstration invalide.")
+            return self._notice("Invalid demo assignment.")
         block = self._find_block(value, chain_only=False)
         if block is None or self.state.get("selected") != {"dsp": block["dsp"], "id": block["id"]}:
-            return self._notice("Sélectionne le bloc avant de modifier ses affectations.")
+            return self._notice("Select the block before editing its assignments.")
         field, key, new_value = value.get("field"), value.get("key"), value.get("value")
         assignment = copy.deepcopy(self.state.get("assign") or {})
         if assignment.get("id") != block["id"] or assignment.get("dsp") != block["dsp"]:
-            return self._notice("Affectations du bloc indisponibles.")
+            return self._notice("The block’s assignments are unavailable.")
         controls = assignment.setdefault("controls", {})
         footswitch = assignment.setdefault("footswitch", {})
         target = footswitch if field.startswith("fs") else controls.get(key)
         if field in ("fsIndex", "fsColor", "fsCc"):
             whole = isinstance(new_value, int) and not isinstance(new_value, bool)
             if field == "fsIndex" and (not whole or not 1 <= new_value <= 12):
-                return self._notice("Choisis un footswitch de démo entre 1 et 12.")
+                return self._notice("Choose a demo footswitch between 1 and 12.")
             if field == "fsColor" and (not whole or not 0 <= new_value < len(self.catalog.get("ledColors", []))):
-                return self._notice("Couleur de LED invalide.")
+                return self._notice("Invalid LED color.")
             if field == "fsCc" and (not whole or not 0 <= new_value <= 127):
-                return self._notice("Numéro de CC invalide.")
+                return self._notice("Invalid CC number.")
             key_map = {"fsIndex": "index", "fsColor": "color", "fsCc": "cc"}
             target[key_map[field]] = new_value
         elif field == "fsLabel":
             if not isinstance(new_value, str) or len(new_value) > 16 or any(ord(char) < 32 or ord(char) > 126 for char in new_value):
-                return self._notice("Le libellé de footswitch doit contenir au plus 16 caractères ASCII.")
+                return self._notice("The footswitch label must be at most 16 ASCII characters.")
             footswitch["label"] = new_value
         elif field == "fsMomentary":
             if not isinstance(new_value, bool):
-                return self._notice("Mode de footswitch invalide.")
+                return self._notice("Invalid footswitch mode.")
             footswitch["momentary"] = new_value
         elif field == "controller":
             allowed = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 18, 19}
             if key not in controls or isinstance(new_value, bool) or new_value not in allowed:
-                return self._notice("Contrôleur de démo invalide.")
+                return self._notice("Invalid demo controller.")
             controls[key]["controller"] = new_value
         elif field in ("min", "max"):
             if key not in controls or isinstance(new_value, bool) or not isinstance(new_value, (int, float)) or not 0 <= new_value <= 1:
-                return self._notice("Limite de contrôle invalide.")
+                return self._notice("Invalid control value.")
             controls[key][field] = float(new_value)
         elif field == "cc":
             if key not in controls or isinstance(new_value, bool) or not isinstance(new_value, int) or not 0 <= new_value <= 127:
-                return self._notice("Numéro de CC invalide.")
+                return self._notice("Invalid CC number.")
             controls[key]["cc"] = new_value
         else:
-            return self._notice("Cette affectation n’est pas disponible en mode démo.")
+            return self._notice("That assignment is not available in demo mode.")
         self._begin_edit()
         self.demo_assignments[self._identity(block)] = copy.deepcopy(assignment)
         self.state["assign"] = copy.deepcopy(assignment)
@@ -666,19 +667,19 @@ class DemoSession:
         record = self._record(block)
         if key == "@enabled":
             if not model.get("bypass") or not isinstance(value, bool):
-                return self._notice("Le bypass n’est pas disponible pour ce modèle.")
+                return self._notice("Bypass is not available for this model.")
             self._edit_start(block, key, phase)
             record["enabled"] = value
             block["enabled"] = value
         else:
             param = next((item for item in model.get("params", []) if item.get("id") == key), None)
             if param is None:
-                return self._notice("Paramètre de démo invalide.")
+                return self._notice("Invalid demo parameter.")
             if param.get("kind") == "switch":
                 if not isinstance(value, bool):
-                    return self._notice("Valeur d’interrupteur invalide.")
+                    return self._notice("Invalid switch value.")
             elif isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-                return self._notice("Valeur de paramètre invalide.")
+                return self._notice("Invalid parameter value.")
             self._edit_start(block, key, phase)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 low, high = param.get("min"), param.get("max")
@@ -705,22 +706,22 @@ class DemoSession:
 
     def _set_snapshot_value(self, value: object) -> list[dict]:
         if not isinstance(value, dict) or not isinstance(value.get("snapshot"), int) or isinstance(value.get("snapshot"), bool):
-            return self._notice("Valeur de snapshot invalide.")
+            return self._notice("Invalid snapshot value.")
         index = value["snapshot"]
         block = self._find_block(value)
         if block is None or not 0 <= index < len(self.state["snapshots"]):
-            return self._notice("Bloc ou snapshot absent de la démo.")
+            return self._notice("The block or snapshot is not in the demo.")
         if self.state.get("selected") != {"dsp": block["dsp"], "id": block["id"]}:
-            return self._notice("Sélectionne le bloc avant de modifier ses snapshots.")
+            return self._notice("Select the block before editing its snapshots.")
         key, new_value = value.get("key"), value.get("value")
         if key == "@enabled":
             if not isinstance(new_value, bool):
-                return self._notice("Valeur de bypass invalide.")
+                return self._notice("Invalid bypass value.")
         else:
             model = self.catalog.get("models", {}).get(block.get("model"), {})
             param = next((item for item in model.get("params", []) if item.get("id") == key), None)
             if param is None or isinstance(new_value, bool) or not isinstance(new_value, (int, float)) or not math.isfinite(new_value):
-                return self._notice("Paramètre de snapshot invalide.")
+                return self._notice("Invalid snapshot parameter.")
             low, high = param.get("min"), param.get("max")
             if isinstance(low, (int, float)) and isinstance(high, (int, float)):
                 new_value = min(high, max(low, new_value))
@@ -737,20 +738,20 @@ class DemoSession:
 
     def _add_block(self, value: object) -> list[dict]:
         if not isinstance(value, dict):
-            return self._notice("Emplacement de bloc invalide.")
+            return self._notice("Invalid block position.")
         dsp, lane, place, symbol = (value.get(key) for key in ("dsp", "lane", "place", "symbol"))
         slot = value.get("slot")
 
         # --- Split / join nodes (special IDs, position = gap 0-8, no lane) ---
         if isinstance(symbol, str) and (symbol in SPLIT_MODELS or symbol == JOIN_MODEL):
             if isinstance(dsp, bool) or dsp not in (0, 1):
-                return self._notice("DSP invalide pour ce noeud.")
+                return self._notice("Invalid DSP for this node.")
             node_id = "split" if symbol in SPLIT_MODELS else "join"
             gap = value.get("place", 0)
             if isinstance(gap, bool) or not isinstance(gap, int) or not 0 <= gap <= 8:
-                return self._notice("Position de split/mixer invalide (gap 0-8).")
+                return self._notice("Invalid split or mixer position (gap 0-8).")
             if any(b.get("id") == node_id and b.get("dsp") == dsp for b in self.state["blocks"]):
-                return self._notice("Ce DSP a deja un " + ("split" if node_id == "split" else "mixer") + ".")
+                return self._notice("This DSP already has a " + ("split" if node_id == "split" else "mixer") + ".")
             self._begin_edit()
             if node_id == "join" and not self._has_split(dsp):
                 split_sym = "HD2_AppDSPFlowSplitY"
@@ -773,29 +774,29 @@ class DemoSession:
         # --- Regular chain blocks ---
         if (any(isinstance(item, bool) or not isinstance(item, int) for item in (dsp, lane, place))
                 or dsp not in (0, 1) or lane not in (0, 1) or not 0 <= place <= 7):
-            return self._notice("Ajout indisponible pour cet emplacement ou ce modèle.")
+            return self._notice("Adding is not available for that position or model.")
         if lane == 1 and not self._has_split(dsp):
-            return self._notice("Ajoute d'abord un Split pour créer la voie B.")
+            return self._notice("Add a Split first to create lane B.")
         if symbol is None and isinstance(slot, int) and not isinstance(slot, bool) and any(item["slot"] == slot for item in self.state.get("captures", [])):
             symbol = (self.catalog.get("nam") or [None])[0]
         elif symbol == IR_BLOCK and isinstance(slot, int) and not isinstance(slot, bool) and any(item["slot"] == slot for item in self.state.get("irs", [])):
             symbol = IR_BLOCK
         elif not isinstance(symbol, str) or symbol not in self._offered_models():
-            return self._notice("Choisis un modèle du catalogue ou un slot de démo disponible.")
+            return self._notice("Choose a catalog model or an available demo slot.")
         if symbol is None or symbol not in self.catalog.get("models", {}):
-            return self._notice("Ce type de bloc n’est pas présent dans le catalogue local.")
+            return self._notice("That kind of block is not in the local catalog.")
         if any(block["dsp"] == dsp and block.get("path", 0) == lane and block.get("position") == place
                for block in self.state["blocks"] if str(block.get("id", "")).startswith("block")):
-            return self._notice("Cet emplacement est déjà occupé.")
+            return self._notice("That position is already taken.")
         if sum(1 for block in self.state["blocks"] if block["dsp"] == dsp and str(block.get("id", "")).startswith("block")) >= 8:
-            return self._notice("Cette chaîne de démo contient déjà huit blocs.")
+            return self._notice("This demo chain already has eight blocks.")
         used_ids = {block["id"] for block in self.state["blocks"] if block["dsp"] == dsp}
         ident = next(f"block{index}" for index in range(16) if f"block{index}" not in used_ids)
         block = {"dsp": dsp, "id": ident, "model": symbol, "position": place, "path": lane, "enabled": True}
         if isinstance(slot, int) and not isinstance(slot, bool):
             block["slot"] = slot
         if self._dsp_cost(dsp, extra=block) > 75:
-            return self._notice("Le bloc dépasserait le budget DSP simulé de 75 unités.")
+            return self._notice("That block would exceed the demo’s simulated DSP budget of 75 units.")
         self._begin_edit()
         self.state["blocks"].append(block)
         for records in self.snapshot_values:
@@ -808,7 +809,7 @@ class DemoSession:
     def _remove_block(self, value: object) -> list[dict]:
         block = self._find_block(value)
         if block is None:
-            return self._notice("Seuls les blocs de la chaîne peuvent être retirés.")
+            return self._notice("Only chain blocks can be removed.")
         self._begin_edit()
         identity, dsp = self._identity(block), block["dsp"]
         self.state["blocks"].remove(block)
@@ -831,19 +832,19 @@ class DemoSession:
     def _move_block(self, value: object) -> list[dict]:
         block = self._find_block(value)
         if block is None or not isinstance(value, dict):
-            return self._notice("Bloc à déplacer introuvable.")
+            return self._notice("The block to move was not found.")
         dsp, lane, place = value.get("to", block["dsp"]), value.get("lane"), value.get("place")
         if (any(isinstance(item, bool) or not isinstance(item, int) for item in (dsp, lane, place))
                 or dsp not in (0, 1) or lane not in (0, 1) or not 0 <= place <= 7):
-            return self._notice("Déplacement hors de la zone simulée.")
+            return self._notice("That move leaves the simulated area.")
         if lane == 1 and not self._has_split(dsp):
-            return self._notice("Ajoute d'abord un Split pour créer la voie B.")
+            return self._notice("Add a Split first to create lane B.")
         if any(other is not block and other["dsp"] == dsp and other.get("path", 0) == lane and other.get("position") == place
                for other in self.state["blocks"] if str(other.get("id", "")).startswith("block")):
-            return self._notice("Cet emplacement est déjà occupé.")
+            return self._notice("That position is already taken.")
         old_dsp = block["dsp"]
         if self._dsp_cost(dsp, moving=block) > 75:
-            return self._notice("Le déplacement dépasserait le budget DSP simulé de 75 unités.")
+            return self._notice("That move would exceed the demo’s simulated DSP budget of 75 units.")
         self._begin_edit()
         old_identity = self._identity(block)
         block.update(dsp=dsp, path=lane, position=place)
@@ -874,14 +875,14 @@ class DemoSession:
 
     def _change_route(self, value: object) -> list[dict]:
         if not isinstance(value, dict):
-            return self._notice("Route de démo invalide.")
+            return self._notice("Invalid demo route.")
         dsp, node_id = value.get("dsp"), value.get("id")
         if dsp not in (0, 1) or node_id not in ("split", "join", "inputB", "outputB"):
-            return self._notice("Nœud de routage absent de la démo.")
+            return self._notice("The routing node is not in the demo.")
         topology = list(self.state.get("topology") or ["A", "A"])
         word = topology[dsp] if dsp < len(topology) else "A"
         if "B" not in word:
-            return self._notice("Ajoute une voie parallèle avant de modifier ce routage.")
+            return self._notice("Add a parallel lane before changing this routing.")
         self._begin_edit()
         if node_id == "split":
             self.state["blocks"] = [b for b in self.state["blocks"] if not (b.get("dsp") == dsp and b.get("id") == "split")]
@@ -921,12 +922,12 @@ class DemoSession:
     def _set_endpoint(self, value: object) -> list[dict]:
         block = self._find_block(value, chain_only=False)
         if block is None or block.get("id") not in ("inputA", "inputB", "outputA", "outputB") or not isinstance(value, dict):
-            return self._notice("Entrée/sortie de démo introuvable.")
+            return self._notice("The demo input or output was not found.")
         route = value.get("value")
         kind = "input" if block["id"].startswith("input") else "output"
         limit = len(self.catalog.get("inputs" if kind == "input" else "outputs", []))
         if isinstance(route, bool) or not isinstance(route, int) or not 0 <= route < limit:
-            return self._notice("Route absente du catalogue HX Edit local.")
+            return self._notice("That route is not in the local HX Edit catalog.")
         self._begin_edit()
         block[kind] = route
         self._commit_edit()
@@ -938,12 +939,12 @@ class DemoSession:
         capture = next((item for item in self.state.get("captures", []) if item.get("slot") == slot), None)
         engine = next(iter(self.catalog.get("nam", [])), None)
         if block is None or capture is None or engine not in self.catalog.get("models", {}):
-            return self._notice("Capture ou bloc absent de la bibliothèque de démonstration.")
+            return self._notice("The capture or block is not in the demo library.")
         if block.get("model") == engine and block.get("slot") == slot:
             return self._messages()
         replacement = {**block, "model": engine}
         if self._dsp_cost(block["dsp"], extra=replacement, exclude=block) > 75:
-            return self._notice("Cette capture dépasserait le budget DSP simulé.")
+            return self._notice("That capture would exceed the simulated DSP budget.")
         self._begin_edit()
         block["model"], block["slot"] = engine, slot
         self.state["selected"] = {"dsp": block["dsp"], "id": block["id"]}
@@ -956,12 +957,12 @@ class DemoSession:
         slot = value.get("slot") if isinstance(value, dict) else None
         if (block is None or IR_BLOCK not in self.catalog.get("models", {})
                 or not any(item.get("slot") == slot for item in self.state.get("irs", []))):
-            return self._notice("IR ou bloc absent de la bibliothèque de démonstration.")
+            return self._notice("The IR or block is not in the demo library.")
         if block.get("model") == IR_BLOCK and block.get("slot") == slot:
             return self._messages()
         replacement = {**block, "model": IR_BLOCK}
         if self._dsp_cost(block["dsp"], extra=replacement, exclude=block) > 75:
-            return self._notice("Cette IR dépasserait le budget DSP simulé.")
+            return self._notice("That IR would exceed the simulated DSP budget.")
         self._begin_edit()
         block["model"], block["slot"] = IR_BLOCK, slot
         block["enabled"] = True
@@ -977,23 +978,23 @@ class DemoSession:
         if entry is not None:
             slot = next(iter(entry.get("irSlots", [])), None)
         if slot is None:
-            return self._notice("Choisis un ton de démonstration.")
+            return self._notice("Choose a demo tone.")
         if isinstance(value, dict) and value.get("preview") is True:
             self.tone_preview = identity or str(slot)
-            return self._notice("Ton sélectionné visuellement; aucun son n’est généré en mode hors ligne.")
+            return self._notice("Tone selected for show only; no sound is played in the offline demo.")
         selected = self.state.get("selected")
         if not isinstance(selected, dict):
-            return self._notice("Sélectionne un bloc de chaîne avant d’affecter ce ton.")
+            return self._notice("Select a chain block before assigning this tone.")
         return self._set_capture({**selected, "slot": slot})
 
     def _rename(self, value: object) -> list[dict]:
         if not isinstance(value, dict):
-            return self._notice("Renommage invalide.")
+            return self._notice("Invalid rename.")
         what = value.get("what")
         if what == "preset":
             name = value.get("name")
             if not isinstance(name, str) or not name.strip() or len(name) > 40:
-                return self._notice("Nom de preset invalide (1–40 caractères).")
+                return self._notice("Invalid preset name (1–40 characters).")
             self._begin_edit()
             self.state["preset"]["name"] = name.strip()
             number = self.state["preset"].get("number", 0)
@@ -1005,19 +1006,19 @@ class DemoSession:
             index, name = value.get("index"), value.get("name")
             if (isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(self.state["snapshots"])
                     or not isinstance(name, str) or not name.strip() or len(name) > 16):
-                return self._notice("Nom de snapshot invalide.")
+                return self._notice("Invalid snapshot name.")
             self._begin_edit()
             self.state["snapshots"][index] = name.strip()
             self._commit_edit()
             return self._messages()
-        return self._notice("Seuls les noms de preset et de snapshot peuvent être modifiés en démo.")
+        return self._notice("Only preset and snapshot names can be changed in the demo.")
 
     def _rename_snapshot(self, value: object) -> list[dict]:
         return self._rename(value)
 
     def _set_tempo(self, value: object) -> list[dict]:
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 20 <= value <= 300:
-            return self._notice("Tempo invalide : valeur entre 20 et 300 BPM.")
+            return self._notice("Invalid tempo: use a value between 20 and 300 BPM.")
         new_tempo = float(value)
         if self.state.get("tempo") == new_tempo:
             return self._messages()
@@ -1044,13 +1045,13 @@ class DemoSession:
 
     def _set_split_type(self, value: object) -> list[dict]:
         if not isinstance(value, dict):
-            return self._notice("Paramètre splitType invalide.")
+            return self._notice("Invalid splitType parameter.")
         dsp, symbol = value.get("dsp"), value.get("symbol")
         if dsp not in (0, 1) or not isinstance(symbol, str) or symbol not in SPLIT_MODELS:
-            return self._notice("Modèle de split absent du catalogue.")
+            return self._notice("The split model is not in the catalog.")
         split_block = next((b for b in self.state["blocks"] if b.get("dsp") == dsp and b.get("id") == "split"), None)
         if split_block is None:
-            return self._notice("Pas de split sur ce DSP.")
+            return self._notice("There is no split on this DSP.")
         if split_block["model"] == symbol:
             return self._messages()
         self._begin_edit()
@@ -1063,13 +1064,13 @@ class DemoSession:
 
     def _move_split(self, value: object) -> list[dict]:
         if not isinstance(value, dict):
-            return self._notice("Paramètre moveSplit invalide.")
+            return self._notice("Invalid moveSplit parameter.")
         dsp, node_id, place = value.get("dsp"), value.get("id"), value.get("place")
         if dsp not in (0, 1) or node_id not in ("split", "join") or isinstance(place, bool) or not isinstance(place, int) or not 0 <= place <= 8:
-            return self._notice("Position de split/mixer invalide.")
+            return self._notice("Invalid split or mixer position.")
         node = next((b for b in self.state["blocks"] if b.get("dsp") == dsp and b.get("id") == node_id), None)
         if node is None:
-            return self._notice(f"Nœud {node_id} absent de ce DSP.")
+            return self._notice(f"Node {node_id} is not in this DSP.")
         if node.get("position") == place:
             return self._messages()
         # Validate: split must stay before join; lane B blocks must stay between them
@@ -1077,9 +1078,9 @@ class DemoSession:
         join_pos = place if node_id == "join" else next((b["position"] for b in self.state["blocks"] if b.get("dsp") == dsp and b.get("id") == "join"), 8)
         b_places = [b["position"] for b in self.state["blocks"] if b.get("dsp") == dsp and b.get("path") == 1 and str(b.get("id", "")).startswith("block")]
         if b_places and (split_pos > min(b_places) or join_pos < max(b_places) + 1):
-            return self._notice("Le split ou le mixer ne peut pas enjamber les blocs de la voie B.")
+            return self._notice("The split or mixer cannot straddle the lane B blocks.")
         if split_pos >= join_pos:
-            return self._notice("Le split doit rester avant le mixer.")
+            return self._notice("The split must stay before the mixer.")
         self._begin_edit()
         node["position"] = place
         self._commit_edit()
@@ -1094,7 +1095,7 @@ class DemoSession:
         elif isinstance(value, int) and not isinstance(value, bool):
             number = value
         else:
-            return self._notice("Preset de démo invalide.")
+            return self._notice("Invalid demo preset.")
         if not 0 <= number < 2 or number == now:
             return self._messages()
         self.state = demo_state(self.catalog, number)
@@ -1122,7 +1123,7 @@ class DemoSession:
     def import_native_data(self, data: bytes, filename: str) -> list[dict]:
         suffix = Path(filename).suffix.lower()
         if suffix not in (".hlx", ".hls", ".hlb"):
-            return self._notice("Choisis un preset .hlx, une setlist .hls ou un bundle .hlb.")
+            return self._notice("Choose a .hlx preset, a .hls setlist or a .hlb bundle.")
         import tempfile
         with tempfile.TemporaryDirectory(prefix="workbench-native-") as folder:
             path = Path(folder) / ("import" + suffix)
@@ -1133,14 +1134,14 @@ class DemoSession:
                 return self._notice(str(error))
         preset = helix_native.first_preset(decoded["payload"])
         if preset is None:
-            return self._notice("Le fichier natif ne contient aucun preset utilisable.")
+            return self._notice("The native file holds no usable preset.")
         name = str(preset.get("meta", {}).get("name") or Path(filename).stem)
         self.native_original = decoded["payload"]
         self.native_wrapper = decoded["wrapper"]
         self.state["preset"] = {"setlist": 0, "number": 0, "name": name[:40]}
         self.state["presets"] = [name[:40], "German Lead - Offline Demo"]
         self._sync_selected()
-        return self._messages() + [{"type": "notice", "text": f"{filename}: {name} chargé depuis le conteneur natif en lecture conservatrice."}]
+        return self._messages() + [{"type": "notice", "text": f"{filename}: {name} loaded from the native container in a conservative read."}]
 
     def export_native_data(self, suffix: str = ".hls") -> tuple[str, bytes] | None:
         suffix = suffix.lower()
@@ -1174,7 +1175,7 @@ class DemoSession:
     def import_native_data(self, data: bytes, filename: str) -> list[dict]:
         suffix = Path(filename).suffix.lower()
         if suffix not in (".hlx", ".hls", ".hlb"):
-            return self._notice("Choisis un preset .hlx, une setlist .hls ou un bundle .hlb.")
+            return self._notice("Choose a .hlx preset, a .hls setlist or a .hlb bundle.")
         import tempfile
         with tempfile.TemporaryDirectory(prefix="workbench-native-") as folder:
             path = Path(folder) / ("import" + suffix)
@@ -1185,14 +1186,14 @@ class DemoSession:
                 return self._notice(str(error))
         preset = helix_native.first_preset(decoded["payload"])
         if preset is None:
-            return self._notice("Le fichier natif ne contient aucun preset utilisable.")
+            return self._notice("The native file holds no usable preset.")
         name = str(preset.get("meta", {}).get("name") or Path(filename).stem)
         self.native_original = decoded["payload"]
         self.native_wrapper = decoded["wrapper"]
         self.state["preset"] = {"setlist": 0, "number": 0, "name": name[:40]}
         self.state["presets"] = [name[:40], "German Lead - Offline Demo"]
         self._sync_selected()
-        return self._messages() + [{"type": "notice", "text": f"{filename}: {name} chargé depuis le conteneur natif en lecture conservatrice."}]
+        return self._messages() + [{"type": "notice", "text": f"{filename}: {name} loaded from the native container in a conservative read."}]
 
     def export_native_data(self, suffix: str = ".hls") -> tuple[str, bytes] | None:
         suffix = suffix.lower()
@@ -1223,7 +1224,7 @@ class DemoSession:
     def import_native_data(self, data: bytes, filename: str) -> list[dict]:
         suffix = Path(filename).suffix.lower()
         if suffix not in (".hlx", ".hls", ".hlb"):
-            return self._notice("Choisis un preset .hlx, une setlist .hls ou un bundle .hlb.")
+            return self._notice("Choose a .hlx preset, a .hls setlist or a .hlb bundle.")
         import tempfile
         with tempfile.TemporaryDirectory(prefix="workbench-native-") as folder:
             path = Path(folder) / ("import" + suffix)
@@ -1234,14 +1235,14 @@ class DemoSession:
                 return self._notice(str(error))
         preset = helix_native.first_preset(decoded["payload"])
         if preset is None:
-            return self._notice("Le fichier natif ne contient aucun preset utilisable.")
+            return self._notice("The native file holds no usable preset.")
         name = str(preset.get("meta", {}).get("name") or Path(filename).stem)
         self.native_original = decoded["payload"]
         self.native_wrapper = decoded["wrapper"]
         self.state["preset"] = {"setlist": 0, "number": 0, "name": name[:40]}
         self.state["presets"] = [name[:40], "German Lead - Offline Demo"]
         self._sync_selected()
-        return self._messages() + [{"type": "notice", "text": f"{filename}: {name} chargé depuis le conteneur natif en lecture conservatrice."}]
+        return self._messages() + [{"type": "notice", "text": f"{filename}: {name} loaded from the native container in a conservative read."}]
 
     def export_native_data(self, suffix: str = ".hls") -> tuple[str, bytes] | None:
         suffix = suffix.lower()
@@ -1275,7 +1276,7 @@ class DemoSession:
 
     def _import_document(self, document: object) -> list[dict]:
         if not isinstance(document, dict) or document.get("format") != PRESET_FORMAT or document.get("version") != 1:
-            return self._notice("JSON incompatible : importe un preset exporté par la démo Workbench.")
+            return self._notice("Unsupported JSON: import a preset exported by the Workbench demo.")
         preset = document.get("preset")
         name = preset.get("name") if isinstance(preset, dict) else None
         tempo = preset.get("tempo", 112) if isinstance(preset, dict) else 112
@@ -1284,7 +1285,7 @@ class DemoSession:
         raw_blocks = document.get("blocks")
         raw_settings = document.get("settings", {})
         if not isinstance(raw_settings, dict):
-            return self._notice("Preset JSON invalide : préférences de look mal formées.")
+            return self._notice("Invalid preset JSON: malformed look preferences.")
         imported_settings = {key: copy.deepcopy(raw_settings[key]) for key in ("floorLook", "presetLooks") if key in raw_settings}
         offered = self._offered_models()
         if (not isinstance(name, str) or not name.strip() or len(name) > 40
@@ -1293,12 +1294,12 @@ class DemoSession:
                 or any(not isinstance(item, str) or not item.strip() or len(item) > 16 for item in snapshots)
                 or isinstance(selected_snapshot, bool) or not isinstance(selected_snapshot, int) or not 0 <= selected_snapshot < len(snapshots)
                 or not isinstance(raw_blocks, list) or len(raw_blocks) > 16):
-            return self._notice("Preset JSON invalide : vérifie nom, tempo, snapshots et blocs.")
+            return self._notice("Invalid preset JSON: check the name, tempo, snapshots and blocks.")
 
         blocks, identities, places = [], set(), set()
         for raw in raw_blocks:
             if not isinstance(raw, dict):
-                return self._notice("Preset JSON invalide : bloc mal formé.")
+                return self._notice("Invalid preset JSON: malformed block.")
             dsp, ident, model = raw.get("dsp"), raw.get("id"), raw.get("model")
             lane, place, enabled = raw.get("path", 0), raw.get("position"), raw.get("enabled", True)
             slot = raw.get("slot")
@@ -1312,7 +1313,7 @@ class DemoSession:
                     or isinstance(place, bool) or not isinstance(place, int) or not 0 <= place <= 7
                     or not isinstance(enabled, bool) or identity in identities or slot in places
                     or (sample_capture or sample_ir) and (isinstance(raw.get("slot"), bool) or not isinstance(raw.get("slot"), int))):
-                return self._notice("Preset JSON invalide : symbole ou emplacement de bloc refusé.")
+                return self._notice("Invalid preset JSON: block model or position refused.")
             identities.add(identity)
             places.add(slot)
             block = {"dsp": dsp, "id": ident, "model": model, "position": place, "path": lane, "enabled": enabled}
@@ -1320,13 +1321,13 @@ class DemoSession:
                 block["slot"] = raw["slot"]
             blocks.append(block)
         if any(sum(1 for block in blocks if block["dsp"] == dsp) > 8 for dsp in (0, 1)):
-            return self._notice("Preset JSON invalide : maximum de huit blocs par DSP.")
+            return self._notice("Invalid preset JSON: at most eight blocks per DSP.")
         for dsp in (0, 1):
             if sum(float(self.catalog.get("loads", {}).get(block["model"], 0)) for block in blocks if block["dsp"] == dsp) > 75:
-                return self._notice("Preset JSON invalide : le budget DSP de 75 unités est dépassé.")
+                return self._notice("Invalid preset JSON: the 75-unit DSP budget is exceeded.")
         imported_assignments = self._validate_assignments(blocks, document.get("assignments", {}))
         if imported_assignments is None:
-            return self._notice("Preset JSON invalide : affectations de contrôleurs refusées.")
+            return self._notice("Invalid preset JSON: controller assignments refused.")
 
         base = demo_state(self.catalog)
         endpoints = [block for block in base["blocks"] if not str(block.get("id", "")).startswith("block")]
@@ -1341,25 +1342,25 @@ class DemoSession:
             new_snapshot_values = self._make_snapshot_values(new_state["blocks"], len(snapshots))
             for index, source in enumerate(raw_values):
                 if not isinstance(source, dict):
-                    return self._notice("Preset JSON invalide : valeurs de snapshot mal formées.")
+                    return self._notice("Invalid preset JSON: malformed snapshot values.")
                 for block_key, record in source.items():
                     block = next((item for item in blocks if self._identity(item) == block_key), None)
                     if block is None or not isinstance(record, dict) or not isinstance(record.get("enabled"), bool) or not isinstance(record.get("values"), dict):
-                        return self._notice("Preset JSON invalide : valeur rattachée à un bloc inconnu.")
+                        return self._notice("Invalid preset JSON: a value belongs to an unknown block.")
                     params = {param.get("id"): param for param in self.catalog["models"][block["model"]].get("params", [])}
                     values = {}
                     for key, value in record["values"].items():
                         param = params.get(key)
                         if param is None or isinstance(value, bool) and param.get("kind") != "switch" or not isinstance(value, (int, float, bool)):
-                            return self._notice("Preset JSON invalide : valeur de paramètre refusée.")
+                            return self._notice("Invalid preset JSON: parameter value refused.")
                         if isinstance(value, (int, float)) and not isinstance(value, bool):
                             low, high = param.get("min"), param.get("max")
                             if isinstance(low, (int, float)) and isinstance(high, (int, float)) and not low <= value <= high:
-                                return self._notice("Preset JSON invalide : paramètre hors plage.")
+                                return self._notice("Invalid preset JSON: parameter out of range.")
                         values[key] = value
                     new_snapshot_values[index][block_key] = {"enabled": record["enabled"], "values": values}
         else:
-            return self._notice("Preset JSON invalide : nombre de snapshots incohérent.")
+            return self._notice("Invalid preset JSON: inconsistent snapshot count.")
 
         self.state, self.snapshot_values = new_state, new_snapshot_values
         self.demo_settings = imported_settings
@@ -1493,15 +1494,15 @@ _OFFLINE_BANNER_STYLE = """
 _DEMO_HELPERS_JS = r"""
     const disableHardwareNavigation = () => {
         const focusButton = document.getElementById('toFocus');
-        if (focusButton) { focusButton.disabled = true; focusButton.title = 'Focus Mode nécessite HX Edit'; }
+        if (focusButton) { focusButton.disabled = true; focusButton.title = 'Focus Mode needs HX Edit'; }
     };
     const renderOfflineTone = () => {
         const web = document.querySelector('#vbody .t3web');
         if (!web || web.dataset.offlineTone === 'ready') return;
         web.dataset.offlineTone = 'ready';
         const page = document.createElement('section'); page.className = 'demo-tone';
-        const heading = document.createElement('h2'); heading.textContent = 'TONE3000 · sélection de démo';
-        const intro = document.createElement('p'); intro.textContent = 'Trois captures fictives à affecter au bloc sélectionné. Prévisualisation visuelle uniquement, sans audio ni connexion réseau.';
+        const heading = document.createElement('h2'); heading.textContent = 'TONE3000 · demo selection';
+        const intro = document.createElement('p'); intro.textContent = 'Three sample captures to assign to the selected block. Visual preview only: no audio and no network.';
         const cards = document.createElement('div'); cards.className = 'demo-tones';
         const status = document.createElement('div'); status.className = 'demo-tone-status'; status.setAttribute('role', 'status');
         const samples = [
@@ -1513,9 +1514,9 @@ _DEMO_HELPERS_JS = r"""
             const card = document.createElement('article'); card.className = 'demo-tone-card';
             const name = document.createElement('b'); name.textContent = sample.name;
             const detail = document.createElement('small'); detail.textContent = sample.detail;
-            const preview = document.createElement('button'); preview.type = 'button'; preview.textContent = 'Prévisualiser';
-            preview.onclick = () => { status.textContent = 'Aperçu visuel uniquement: aucun son en mode hors ligne.'; };
-            const use = document.createElement('button'); use.type = 'button'; use.textContent = 'Affecter au bloc';
+            const preview = document.createElement('button'); preview.type = 'button'; preview.textContent = 'Preview';
+            preview.onclick = () => { status.textContent = 'Visual preview only: no sound in the offline demo.'; };
+            const use = document.createElement('button'); use.type = 'button'; use.textContent = 'Assign to block';
             use.onclick = () => { if (host) host.postMessage(JSON.stringify({name: 'demoTone', value: {slot: sample.slot}})); };
             card.append(name, detail, preview, use); cards.append(card);
         }
@@ -1548,7 +1549,7 @@ def _offline_script() -> str:
                 });
                 deliver(await response.json());
             }
-        }).catch(() => window.workbenchReceive({type: 'notice', text: 'Import NAM temporaire impossible.'}));
+        }).catch(() => window.workbenchReceive({type: 'notice', text: 'Could not import the NAM file into the demo.'}));
     };
     const chooseDemoFile = request => {
         if (!request || request.name !== 'choose') return false;
@@ -1563,7 +1564,7 @@ def _offline_script() -> str:
             const link = document.createElement('a'); link.href = '/api/library/' + choice.id + '.nam';
             link.download = 'hx-demo-capture.nam'; link.click(); return true;
         }
-        window.workbenchReceive({type: 'notice', text: 'Choix de fichier indisponible dans cette vue.'});
+        window.workbenchReceive({type: 'notice', text: 'File dialogs are not available in this view.'});
         return true;
     };
     const uploadDemoPicture = async file => {
@@ -1576,15 +1577,15 @@ def _offline_script() -> str:
         if (existing) { existing.remove(); return; }
         const overlay = document.createElement('div'); overlay.id = 'demo-tuner'; overlay.className = 'tuner-overlay';
         const box = document.createElement('div'); box.className = 'tuner-box';
-        const title = document.createElement('h2'); title.textContent = 'Accordeur microphone';
+        const title = document.createElement('h2'); title.textContent = 'Microphone tuner';
         const note = document.createElement('div'); note.className = 'tuner-note'; note.textContent = '—';
-        const readout = document.createElement('div'); readout.className = 'tuner-readout'; readout.textContent = 'Autorisation du microphone requise';
+        const readout = document.createElement('div'); readout.className = 'tuner-readout'; readout.textContent = 'Microphone permission needed';
         const actions = document.createElement('div'); actions.className = 'tuner-actions';
-        const close = document.createElement('button'); close.className = 'btn'; close.textContent = 'Fermer';
+        const close = document.createElement('button'); close.className = 'btn'; close.textContent = 'Close';
         close.onclick = () => { overlay.remove(); if (window.__demoTunerStop) window.__demoTunerStop(); };
         actions.append(close); box.append(title, note, readout, actions); overlay.append(box); document.body.append(overlay);
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            readout.textContent = 'Microphone non disponible dans ce navigateur'; return;
+            readout.textContent = 'No microphone available in this browser'; return;
         }
         navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(stream => {
             const context = new (window.AudioContext || window.webkitAudioContext)();
@@ -1620,10 +1621,10 @@ def _offline_script() -> str:
                     note.textContent=found.name+(found.octave>=0?found.octave:'');
                     readout.textContent=found.frequency.toFixed(1)+' Hz · '+(found.cents>=0?'+'+found.cents:found.cents)+' cents';
                     note.style.color=Math.abs(found.cents)<=5?'#d7ed65':Math.abs(found.cents)<=15?'#f0c94a':'#eceef2';
-                } else { note.textContent='—'; readout.textContent='Jouez une note'; note.style.color='#eceef2'; }
+                } else { note.textContent='—'; readout.textContent='Play a note'; note.style.color='#eceef2'; }
                 frame=requestAnimationFrame(update);
             }; update();
-        }).catch(() => { readout.textContent='Microphone refusé ou indisponible'; });
+        }).catch(() => { readout.textContent='Microphone refused or unavailable'; });
     };
 """ + _DEMO_HELPERS_JS + r"""
   const webview = {
@@ -1634,7 +1635,7 @@ def _offline_script() -> str:
       catch (_) { return; }
             if (chooseDemoFile(request)) return;
             actionQueue = actionQueue.then(() => send('/api/action', request))
-        .catch(() => window.workbenchReceive({type: 'notice', text: 'Le serveur de démo local ne répond plus.'}));
+        .catch(() => window.workbenchReceive({type: 'notice', text: 'The local demo server is not responding.'}));
     }
   };
   const host = webview;
@@ -1645,7 +1646,7 @@ def _offline_script() -> str:
     banner.className = 'demo-banner';
         const label = document.createElement('span');
         label.className = 'demo-label';
-        label.textContent = 'DÉMO HORS LIGNE · AUCUN AUDIO · AUCUNE CONNEXION NI SAUVEGARDE FLOOR';
+        label.textContent = 'OFFLINE DEMO · NO AUDIO · NO CONNECTION OR FLOOR SAVE';
         const tools = document.createElement('span');
         tools.className = 'demo-tools';
         const file = document.createElement('input');
@@ -1656,13 +1657,13 @@ def _offline_script() -> str:
             const downloadPreset = () => {
                 const link = document.createElement('a');
                 link.href = '/api/preset.json'; link.download = 'hx-edit-unbound-demo.json'; link.click();
-                window.workbenchReceive({type: 'notice', text: 'Preset JSON téléchargé; aucune donnée n’est envoyée au Floor.'});
+                window.workbenchReceive({type: 'notice', text: 'Preset JSON downloaded; nothing is sent to the Floor.'});
             };
             tools.append(button('Tuner', startTuner),
-                         button('Importer NAM', () => namInput.click()),
-                         button('Ouvrir HLS/HLB', () => nativeFile.click()),
-                         button('Importer JSON', () => file.click()),
-                         button('Exporter HLS · démo', async () => {
+                         button('Import NAM', () => namInput.click()),
+                         button('Open HLS/HLB', () => nativeFile.click()),
+                         button('Import JSON', () => file.click()),
+                         button('Export HLS · demo', async () => {
                              try {
                                  const response = await fetch('/api/native/export.hls');
                                  if (!response.ok) { deliver(await response.json()); return; }
@@ -1670,11 +1671,11 @@ def _offline_script() -> str:
                                  link.href = URL.createObjectURL(await response.blob());
                                  link.download = 'hx-edit-unbound-demo.hls'; link.click();
                                  URL.revokeObjectURL(link.href);
-                             } catch (_) { window.workbenchReceive({type: 'notice', text: 'Export HLS de démo impossible.'}); }
+                             } catch (_) { window.workbenchReceive({type: 'notice', text: 'Could not export the demo HLS.'}); }
                          }));
             const saveButton = document.getElementById('save');
             if (saveButton) {
-                saveButton.title = 'Télécharger le preset de démo en JSON';
+                saveButton.title = 'Download the demo preset as JSON';
                 saveButton.addEventListener('click', event => { event.preventDefault(); event.stopImmediatePropagation(); downloadPreset(); }, true);
             }
             document.addEventListener('keydown', event => {
@@ -1689,8 +1690,8 @@ def _offline_script() -> str:
                 const document = JSON.parse(await selected.text());
                 const messages = await send('/api/preset', document);
                 if (messages.some(message => message.type === 'notice')) return;
-                window.workbenchReceive({type: 'notice', text: 'Preset JSON chargé en mémoire dans la démo.'});
-            } catch (_) { window.workbenchReceive({type: 'notice', text: 'Import refusé : le fichier JSON est invalide.'}); }
+                window.workbenchReceive({type: 'notice', text: 'Preset JSON loaded into the demo memory.'});
+            } catch (_) { window.workbenchReceive({type: 'notice', text: 'Import refused: the JSON file is not valid.'}); }
         };
         namInput = document.createElement('input'); namInput.type = 'file'; namInput.accept = '.nam'; namInput.multiple = true; namInput.hidden = true;
         folderInput = document.createElement('input'); folderInput.type = 'file'; folderInput.accept = '.nam'; folderInput.multiple = true;
@@ -1702,7 +1703,7 @@ def _offline_script() -> str:
             const selected = pictureInput.files && pictureInput.files[0]; pictureInput.value = '';
             if (!selected) return;
             try { await uploadDemoPicture(selected); }
-            catch (_) { window.workbenchReceive({type: 'notice', text: 'Import PNG temporaire impossible.'}); }
+            catch (_) { window.workbenchReceive({type: 'notice', text: 'Could not import the temporary PNG.'}); }
         };
         nativeFile.onchange = async () => {
             const selected = nativeFile.files && nativeFile.files[0]; nativeFile.value = '';
@@ -1713,7 +1714,7 @@ def _offline_script() -> str:
                 });
                 const messages = await response.json();
                 deliver(messages);
-            } catch (_) { window.workbenchReceive({type: 'notice', text: 'Import Helix natif impossible.'}); }
+            } catch (_) { window.workbenchReceive({type: 'notice', text: 'Could not import the native Helix file.'}); }
         };
         banner.append(label, tools, file, nativeFile);
         document.body.append(namInput, folderInput, pictureInput);
@@ -1722,7 +1723,7 @@ def _offline_script() -> str:
         navObserver.observe(document.body, {childList: true, subtree: true});
         disableHardwareNavigation();
         fetch('/api/boot').then(response => response.json()).then(deliver)
-            .catch(() => { label.textContent = 'DÉMO HORS LIGNE · ERREUR DE CHARGEMENT DU CATALOGUE'; });
+            .catch(() => { label.textContent = 'OFFLINE DEMO · CATALOG LOAD ERROR'; });
   });
 })();
 """
@@ -1832,7 +1833,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         elif path == "/api/native/export.hls":
             found = self.server.session.export_native_data(".hls")
             if found is None:
-                self._json(409, DemoSession._notice("Importe d’abord un HLS, HLB ou HLX natif avant l’export conservateur."))
+                self._json(409, DemoSession._notice("Import a native HLS, HLB or HLX file first, before the conservative export."))
             else:
                 filename, data = found
                 self._send(200, data, "application/octet-stream", attachment=filename)
@@ -1860,7 +1861,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 data = self.rfile.read(length)
                 filename = parse_qs(parsed.query).get("name", ["preset.hls"])[0]
             except ValueError:
-                self._json(400, DemoSession._notice("Conteneur Helix invalide ou trop volumineux."))
+                self._json(400, DemoSession._notice("Invalid or oversized Helix container."))
                 return
             self._json(200, self.server.session.import_native_data(data, filename))
             return
@@ -1872,7 +1873,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 data = self.rfile.read(length)
                 filename = parse_qs(parsed.query).get("name", ["capture.nam"])[0]
             except ValueError:
-                self._json(400, DemoSession._notice("Fichier NAM invalide ou trop volumineux."))
+                self._json(400, DemoSession._notice("Invalid or oversized NAM file."))
                 return
             self._json(200, self.server.session.import_nam_data(data, filename))
             return
@@ -1883,7 +1884,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                     raise ValueError("invalid picture size")
                 request = json.loads(self.rfile.read(length))
             except (ValueError, json.JSONDecodeError):
-                self._json(400, DemoSession._notice("Image invalide."))
+                self._json(400, DemoSession._notice("Invalid image."))
                 return
             self._json(200, self.server.session.import_demo_picture(request))
             return
@@ -1897,7 +1898,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 raise ValueError("invalid request size")
             request = json.loads(self.rfile.read(length))
         except (ValueError, json.JSONDecodeError):
-            self._json(400, DemoSession._notice("Requête de démo invalide."))
+            self._json(400, DemoSession._notice("Invalid demo request."))
             return
         messages = self.server.session.import_document(request) if route == "/api/preset" else self.server.session.handle(request)
         self._json(200, messages)

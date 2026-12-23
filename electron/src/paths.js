@@ -20,21 +20,23 @@ function repoRoot() {
 }
 
 /** The bundled backend (vendor/backend, built by scripts/bundle-backend.py) when this checkout has one. */
-function bundledDevBackend(root = repoRoot()) {
+function bundledBackend(root = repoRoot()) {
   const candidate = path.join(root, 'electron', 'vendor', 'backend');
   return fs.existsSync(path.join(candidate, 'src', 'workbench_demo.py')) ? candidate : null;
 }
 
 /**
  * The folder that holds the Python backend: `src/` (the app's own modules and the Workbench page) with its
- * neighbours (helix-lt-nam/ for the converter, art/ for the optional picture pack). In a checkout that is macos/,
- * the same layout the macOS scripts use; in the packaged app it is Contents/Resources/backend.
- * HX_EDIT_UNBOUND_BACKEND overrides it (tests, custom installs).
+ * neighbours (helix-lt-nam/ for the converter, art/ for the optional picture pack). In a checkout that is macos/ —
+ * the sources themselves, never the copy inside electron/vendor/backend (its runtime is used when bundled, but its
+ * src/ is a build-time copy and would go stale as soon as the sources change); to run the bundled layout on purpose
+ * (the live HX Edit NAM pieces live there), point HX_EDIT_UNBOUND_BACKEND at it. In the packaged app it is
+ * Contents/Resources/backend.
  */
 function backendRoot({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot(), env = process.env } = {}) {
   if (env.HX_EDIT_UNBOUND_BACKEND) return path.resolve(env.HX_EDIT_UNBOUND_BACKEND);
   if (packaged) return path.join(resourcesPath, 'backend');
-  return bundledDevBackend(root) || path.join(root, 'macos');
+  return path.join(root, 'macos');
 }
 
 function backendSrcDir(options) {
@@ -183,7 +185,7 @@ module.exports = {
   backendRoot,
   backendScript,
   backendSrcDir,
-  bundledDevBackend,
+  bundledBackend,
   dataFolder,
   findResources,
   isResources,

@@ -208,7 +208,7 @@ test('the preset and the HLS export are written where the player chose', async (
 
 test('an HLS export with nothing native loaded shows the backend\'s notice instead of a dialog', async () => {
   const dialog = fakeDialog({});
-  const { fetchImpl } = fakeFetch([['/api/native/export.hls', jsonReply([{ type: 'notice', text: 'Importe d’abord un HLS' }], { ok: false })]]);
+  const { fetchImpl } = fakeFetch([['/api/native/export.hls', jsonReply([{ type: 'notice', text: 'Import a HLS first' }], { ok: false })]]);
   const library = createLibrary({ dialog, nativeImage: {}, baseUrl: 'http://127.0.0.1:9999/', fetchImpl });
   const messages = await library.exportHls();
   assert.equal(messages[0].type, 'notice');

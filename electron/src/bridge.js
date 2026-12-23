@@ -42,7 +42,7 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
     actionQueue = actionQueue
       .catch(() => {})
       .then(() => postJson('/api/action', request))
-      .catch(() => deliver(notice('Le serveur local du Workbench ne répond plus.')));
+      .catch(() => deliver(notice('The local Workbench server is not responding.')));
     return actionQueue;
   };
 
@@ -66,7 +66,7 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
         Promise.resolve()
           .then(() => invoke('hx:choose', request.value))
           .then(messages => { if (messages) deliver(messages); })
-          .catch(error => deliver(notice(`Choix de fichier impossible : ${error.message}`)));
+          .catch(error => deliver(notice(`Could not choose a file: ${error.message}`)));
         return;
       }
       action(request);
@@ -77,7 +77,7 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
   const boot = () => fetchImpl(url('/api/boot'))
     .then(response => response.json())
     .then(deliver)
-    .catch(() => deliver(notice('Le serveur local du Workbench ne répond plus.')));
+    .catch(() => deliver(notice('The local Workbench server is not responding.')));
 
   return { action, boot, deliver, webview };
 }

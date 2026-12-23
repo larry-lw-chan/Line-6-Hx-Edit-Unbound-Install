@@ -28,7 +28,7 @@ document.addEventListener('click', event => {
   event.stopImmediatePropagation();
   ipcRenderer.invoke('hx:save-preset')
     .then(messages => { if (messages) bridge.deliver(messages); })
-    .catch(error => bridge.deliver([{ type: 'notice', text: `Export du preset impossible : ${error.message}` }]));
+    .catch(error => bridge.deliver([{ type: 'notice', text: `The preset could not be exported: ${error.message}` }]));
 }, true);
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => bridge.boot());

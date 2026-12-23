@@ -17,7 +17,7 @@ function notice(text) {
 }
 
 function messagesFrom(value) {
-  return Array.isArray(value) ? value : notice('Réponse inattendue du serveur local du Workbench.');
+  return Array.isArray(value) ? value : notice('Unexpected reply from the local Workbench server.');
 }
 
 function attachmentName(header) {
@@ -83,11 +83,11 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
       try {
         const stat = await fsp.stat(file);
         if (!stat.isFile() || stat.size === 0) {
-          messages.push(...notice(`${name} : fichier vide ou illisible.`));
+          messages.push(...notice(`${name}: the file is empty or unreadable.`));
           continue;
         }
         if (stat.size > MAX_IMPORT_BYTES) {
-          messages.push(...notice(`${name} : fichier trop volumineux pour être importé.`));
+          messages.push(...notice(`${name}: the file is too large to import.`));
           continue;
         }
         messages.push(...await postBytes(`/api/library/import?name=${encodeURIComponent(name)}`, await fsp.readFile(file)));
@@ -114,7 +114,7 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     });
     if (!folders) return [];
     const files = await collectNam(folders[0]);
-    if (!files.length) return notice('Ce dossier ne contient aucun fichier .nam.');
+    if (!files.length) return notice('That folder has no .nam files.');
     return uploadNamFiles(files);
   };
 
@@ -126,7 +126,7 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     });
     if (!files) return [];
     const image = nativeImage.createFromPath(files[0]);
-    if (image.isEmpty()) return notice('Cette image n’a pas pu être lue.');
+    if (image.isEmpty()) return notice('That image could not be read.');
     const { width, height } = image.getSize();
     const scale = Math.min(1, PICTURE_SIZE / Math.max(width, height));
     const small = scale < 1
@@ -140,9 +140,9 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
   };
 
   const exportCapture = async id => {
-    if (!/^[0-9a-f]{64}$/.test(String(id || ''))) return notice('Cette capture ne peut pas être exportée.');
+    if (!/^[0-9a-f]{64}$/.test(String(id || ''))) return notice('That capture cannot be exported.');
     const response = await fetchImpl(url(`/api/library/${id}.nam`));
-    if (!response.ok) return notice('Export de la capture impossible.');
+    if (!response.ok) return notice('The capture could not be exported.');
     const data = Buffer.from(await response.arrayBuffer());
     const target = await save({
       title: 'Export the capture',
@@ -151,7 +151,7 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     });
     if (!target) return [];
     await fsp.writeFile(target, data);
-    return notice('Capture exportée.');
+    return notice('Capture exported.');
   };
 
   const openNative = async () => {
@@ -162,7 +162,7 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     });
     if (!files) return [];
     const data = await fsp.readFile(files[0]);
-    if (!data.length || data.length > MAX_HELIX_BYTES) return notice('Conteneur Helix invalide ou trop volumineux.');
+    if (!data.length || data.length > MAX_HELIX_BYTES) return notice('Invalid or oversized Helix container.');
     return postBytes(`/api/native/import?name=${encodeURIComponent(path.basename(files[0]))}`, data);
   };
 
@@ -177,16 +177,16 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     try {
       document = JSON.parse(await fsp.readFile(files[0], 'utf8'));
     } catch (error) {
-      return notice('Import refusé : le fichier JSON est invalide.');
+      return notice('Import refused: the JSON file is not valid.');
     }
     const messages = await postJson('/api/preset', document);
     if (messages.some(message => message && message.type === 'notice')) return messages;
-    return [...messages, ...notice('Preset JSON chargé en mémoire dans la démo.')];
+    return [...messages, ...notice('Preset JSON loaded into the demo memory.')];
   };
 
   const exportPreset = async () => {
     const response = await fetchImpl(url('/api/preset.json'));
-    if (!response.ok) return notice('Export du preset impossible.');
+    if (!response.ok) return notice('The preset could not be exported.');
     const data = Buffer.from(await response.arrayBuffer());
     const target = await save({
       title: 'Export the preset as JSON',
@@ -195,7 +195,7 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     });
     if (!target) return [];
     await fsp.writeFile(target, data);
-    return notice('Preset JSON exporté; aucune donnée n’est envoyée au Floor.');
+    return notice('Preset JSON exported; nothing is sent to the Floor.');
   };
 
   const exportHls = async () => {
@@ -209,18 +209,18 @@ function createLibrary({ dialog, nativeImage, baseUrl, window = null, fetchImpl 
     });
     if (!target) return [];
     await fsp.writeFile(target, data);
-    return notice('Fichier Helix exporté.');
+    return notice('Helix file exported.');
   };
 
   /** The library's and the page's own "choose" requests: the app's dialogs, never the page's. */
   const choose = async choice => {
-    if (!choice || typeof choice !== 'object') return notice('Choix de fichier invalide.');
+    if (!choice || typeof choice !== 'object') return notice('Invalid file request.');
     switch (choice.kind) {
       case 'nam': return importNam();
       case 'namFolder': return importNamFolder();
       case 'picture': return importPicture(choice.id);
       case 'export': return exportCapture(choice.id);
-      default: return notice('Choix de fichier indisponible dans cette vue.');
+      default: return notice('File dialogs are not available in this view.');
     }
   };
 

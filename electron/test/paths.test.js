@@ -28,13 +28,16 @@ test('backendRoot is macos/ in a checkout and Resources/backend in the packaged 
   assert.equal(paths.backendRoot({ packaged: true, resourcesPath: '/x', root, env: { HX_EDIT_UNBOUND_BACKEND: '/custom' } }), '/custom');
 });
 
-test('backendRoot prefers a bundled vendor backend in a checkout', () => {
+test('a checkout runs the macos/ sources even when a vendor bundle exists, unless HX_EDIT_UNBOUND_BACKEND says otherwise', () => {
   const root = tempDir();
   const src = path.join(root, 'electron', 'vendor', 'backend', 'src');
   fs.mkdirSync(src, { recursive: true });
   fs.writeFileSync(path.join(src, 'workbench_demo.py'), '');
-  assert.equal(paths.backendRoot({ packaged: false, root, env: {} }), path.join(root, 'electron', 'vendor', 'backend'));
-  assert.equal(paths.backendScript({ packaged: false, root, env: {} }), path.join(root, 'electron', 'vendor', 'backend', 'src', 'workbench_demo.py'));
+  assert.equal(paths.bundledBackend(root), path.join(root, 'electron', 'vendor', 'backend'));
+  assert.equal(paths.backendRoot({ packaged: false, root, env: {} }), path.join(root, 'macos'));
+  assert.equal(paths.backendScript({ packaged: false, root, env: {} }), path.join(root, 'macos', 'src', 'workbench_demo.py'));
+  const explicit = { HX_EDIT_UNBOUND_BACKEND: path.join(root, 'electron', 'vendor', 'backend') };
+  assert.equal(paths.backendRoot({ packaged: false, root, env: explicit }), path.join(root, 'electron', 'vendor', 'backend'));
 });
 
 test('resourceCandidates looks where HX Edit 3.82 installs on macOS', () => {
