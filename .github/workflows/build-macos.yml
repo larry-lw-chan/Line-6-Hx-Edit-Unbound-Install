@@ -52,3 +52,49 @@ jobs:
           path: |
             macos/dist/HX-Edit-Unbound-Setup-*-macOS.dmg
             macos/dist/HX-Edit-Unbound-Setup-*-macOS.pkg
+
+  build-macos-desktop:
+    # The self-contained Electron app (electron/): the Workbench in its own window plus the backend's Python runtime.
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up uv (the bundled Python runtime)
+        uses: astral-sh/setup-uv@v6
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install the desktop app's dependencies
+        working-directory: electron
+        run: |
+          npm install --no-audit --no-fund
+          npm version "${{ steps.ver.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      - name: Run the desktop app's tests
+        working-directory: electron
+        run: npm test
+
+      - name: Build the desktop app (.dmg + .zip, bundled Python runtime)
+        working-directory: electron
+        run: bash scripts/build-macos.sh
+
+      - name: Upload the desktop app artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hx-edit-unbound-desktop-macos-${{ steps.ver.outputs.version }}
+          path: |
+            electron/dist/HX-Edit-Unbound-*.dmg
+            electron/dist/HX-Edit-Unbound-*.zip

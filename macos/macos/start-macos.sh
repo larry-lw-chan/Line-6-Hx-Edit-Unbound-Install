@@ -30,6 +30,10 @@ while [ "$#" -gt 0 ]; do
       MODE="demo"
       shift
       ;;
+    --electron|--desktop)
+      MODE="electron"
+      shift
+      ;;
     --hx-edit|--native)
       MODE="hx-edit"
       shift
@@ -70,7 +74,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     -h|--help)
       cat <<'EOF'
-Usage: start-macos.sh [--demo | --hx-edit | --build-app | --tone-key] [--resources PATH] [--hx-edit-source PATH] [--dry-run]
+Usage: start-macos.sh [--demo | --hx-edit | --build-app | --electron | --tone-key] [--resources PATH] [--hx-edit-source PATH] [--dry-run]
 EOF
       exit 0
       ;;
@@ -193,6 +197,29 @@ APPLESCRIPT
   else
     MODE="demo"
   fi
+fi
+
+if [ "$MODE" = "electron" ]; then
+  for APP in "/Applications/HX Edit Unbound.app" "$HOME/Applications/HX Edit Unbound.app" \
+             "$HERE/../electron/dist/mac/HX Edit Unbound.app" "$HERE/../electron/dist/mac-arm64/HX Edit Unbound.app"; do
+    if [ -d "$APP" ]; then
+      if [ "$DRY_RUN" -eq 1 ]; then
+        echo "Would open: $APP"
+        exit 0
+      fi
+      exec open "$APP"
+    fi
+  done
+  ELECTRON_DIR="$HERE/../electron"
+  if [ -d "$ELECTRON_DIR" ] && [ -x "$ELECTRON_DIR/node_modules/.bin/electron" ] && command -v node >/dev/null 2>&1; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      echo "Would start: $ELECTRON_DIR/node_modules/.bin/electron $ELECTRON_DIR"
+      exit 0
+    fi
+    exec "$ELECTRON_DIR/node_modules/.bin/electron" "$ELECTRON_DIR"
+  fi
+  show_alert "$(msg "L'application de bureau n'est pas installée. Construis-la avec electron/scripts/build-macos.sh ou installe HX Edit Unbound.app dans /Applications." "The desktop app is not installed. Build it with electron/scripts/build-macos.sh or put HX Edit Unbound.app in /Applications.")"
+  exit 1
 fi
 
 if [ "$MODE" = "demo" ]; then

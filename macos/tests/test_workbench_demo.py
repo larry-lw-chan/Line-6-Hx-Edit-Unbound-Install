@@ -1,5 +1,11 @@
 import unittest
 
+import contextlib
+import json
+import threading
+import unittest
+import urllib.request
+
 import workbench_demo
 
 
@@ -157,6 +163,19 @@ class DemoStateTests(unittest.TestCase):
         self.assertIn("Télécharger le preset de démo en JSON", page)
         self.assertNotIn("nav[aria-label=\"Library\"] button", page)
 
+    def test_embedded_page_is_the_app_s_page_without_the_browser_banner_or_file_inputs(self):
+        page = workbench_demo.embedded_page((workbench_demo.ROOT / "workbench.html").read_text(encoding="utf-8"))
+        self.assertIn("const OLD_PAGES = new Set();", page)
+        self.assertIn("TONE3000 · sélection de démo", page)
+        self.assertIn("demoTone", page)
+        self.assertIn("disableHardwareNavigation", page)
+        self.assertIn("window.chrome && window.chrome.webview", page)
+        # the app's preload is the page's host: no banner, no file inputs, no Tuner of its own
+        self.assertNotIn("demo-banner", page)
+        self.assertNotIn("window.chrome.webview = webview", page)
+        self.assertNotIn("Accordeur microphone", page)
+        self.assertNotIn("webkitdirectory", page)
+
     def test_only_local_focus_asset_urls_are_rewritten(self):
         found = workbench_demo.localize_asset_urls({"picture": "https://models.focus.example/amp.png",
                                                     "other": "https://example.com/image.png"})
@@ -193,6 +212,48 @@ class DemoStateTests(unittest.TestCase):
             self.assertIn(decoded["wrapper"]["schema"], ("L6Bundle", "L6PresetBundle"))
             names = helix_native.preset_names(decoded["payload"])
             self.assertGreater(len(names), 500)
+
+
+@contextlib.contextmanager
+def running(embedded):
+    """The Workbench's HTTP server on a free port, for the length of a `with` block."""
+    server = workbench_demo.DemoServer(("127.0.0.1", 0), workbench_demo.DemoSession(catalog()), {}, embedded=embedded)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+class EmbeddedServerTests(unittest.TestCase):
+    """The desktop app's backend: workbench_demo --electron (electron/src/backend.js starts it this way)."""
+
+    def test_serves_the_app_page_and_the_demo_api(self):
+        with running(embedded=True) as url:
+            page = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
+            self.assertIn("demoTone", page)
+            self.assertNotIn("demo-banner", page)
+            boot = json.loads(urllib.request.urlopen(url + "api/boot", timeout=5).read())
+            self.assertEqual(boot[0]["type"], "catalog")
+            request = urllib.request.Request(url + "api/action", data=json.dumps({"name": "tempo", "value": 120}).encode("utf-8"),
+                                             headers={"Content-Type": "application/json"})
+            messages = json.loads(urllib.request.urlopen(request, timeout=5).read())
+            state = next(message for message in messages if message["type"] == "state")
+            self.assertEqual(state["state"]["tempo"], 120)
+
+    def test_browser_mode_still_serves_the_offline_page_with_its_own_host(self):
+        with running(embedded=False) as url:
+            page = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
+            self.assertIn("demo-banner", page)
+            self.assertIn("window.chrome.webview = webview", page)
+
+    def test_the_ready_line_the_app_reads_is_one_json_line(self):
+        line = workbench_demo.READY_PREFIX + json.dumps({"url": "http://127.0.0.1:51035/", "port": 51035})
+        self.assertTrue(line.startswith("HX_EDIT_UNBOUND_READY "))
+        self.assertEqual(json.loads(line[len(workbench_demo.READY_PREFIX):]), {"url": "http://127.0.0.1:51035/", "port": 51035})
 
 
 if __name__ == "__main__":

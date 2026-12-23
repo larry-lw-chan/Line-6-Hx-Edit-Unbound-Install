@@ -10,6 +10,7 @@ This folder is **100% standalone** and provides everything needed to install, ru
 * `docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`: Complete macOS manual in English (setup, usage, compatibility matrix &amp; limitations).
 * `docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`: Complete macOS manual in French (FR).
 * `build-installer-mac.ps1`: Windows PowerShell packager to build `dist\HX-Edit-Unbound-Setup-macOS.zip` (preserving `LF` endings and POSIX `0755` permissions).
+* `../electron/`: **the desktop app** (Electron): the Workbench in its own window with the app's own menus and file dialogs, its Python backend and runtime bundled inside, and the live HX Edit NAM session on Apple Silicon. See [electron/README.md](../electron/README.md). It runs beside these scripts: `macos/start-macos.sh --electron` opens the installed app (or starts it from a checkout).
 
 ## Installing on macOS
 
@@ -28,8 +29,21 @@ bash macos/build-macos-dmg.sh 1.1.0
 
 This creates `HX-Edit-Unbound-Setup-1.1.0-macOS.pkg` and `HX-Edit-Unbound-Setup-1.1.0-macOS.dmg` in `dist/`.
 
+### Building the desktop app (Electron)
+
+From a checkout, on the Mac whose architecture the app is for (Intel or Apple Silicon):
+
+```bash
+bash electron/scripts/build-macos.sh
+```
+
+This bundles the backend with its own Python runtime and writes `electron/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`
+and `.zip`: one app to drag to Applications, with no Python, browser or terminal needed. Needs Node 22+, npm, `uv` and
+the Xcode command line tools; details, options and the Windows notes are in [electron/README.md](../electron/README.md).
+
 ## Compatibility on macOS
 
+* **Desktop app (`electron/`, Intel &amp; Apple Silicon):** the Workbench in its own window, offline and in-memory, with a bundled Python runtime; the app's own menus replace the browser demo's banner (import NAM captures and folders, Helix HLX/HLS/HLB files, preset JSON import/export, Tuner, TONE3000 key). The live HX Edit NAM session is offered on Apple Silicon.
 * **Offline Workbench (`--demo`, Intel &amp; Apple Silicon):** Works across all Macs with official **Line 6 HX Edit 3.82** installed in `/Applications/Line6/HX Edit.app`.
 * **Patched USB `HX Edit NAM` mode (`src/start-hx-edit-nam-macos.py` &amp; `src/build-macos.py`):** **Apple Silicon (`arm64`) only**; injects Frida Gadget + WebKit TONE3000 into a local copy of `HX Edit.app`, including the **TONE3000 key** manager button (`tone_card.html` / `tone_side.html`) and `bash macos/start-macos.sh --tone-key` storing the publishable key in `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key`.
 * **Windows-only overlays:** C# WinForms / WebView2 (`NamLibrary.exe`, `FocusView.exe`, `start-hx-edit-nam.pyw`) only run on Windows.

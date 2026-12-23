@@ -10,6 +10,7 @@ import mimetypes
 import math
 import os
 import re
+import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1438,8 +1439,27 @@ class DemoSession:
         return [{"type": "notice", "text": text}]
 
 
-def offline_page(source: str) -> str:
-    style = """
+# ---- the offline Workbench page ---------------------------------------------------------------------------------
+# workbench_demo serves workbench.html with the demo's own words and its sample Tone list. Two hosts show it: a plain
+# browser (the script below stands in for HX Edit's pane: it makes window.chrome.webview from the server's /api) and the
+# Electron app (electron/preload.js is the page's host; only the demo's words and Tone list are added here).
+
+_DEMO_TONE_STYLE = """<style>
+    .demo-tone { padding: 22px; color: #eceef2; height: 100%; overflow: auto; }
+    .demo-tone h2 { margin: 0 0 6px; font-size: 22px; }
+    .demo-tone p { color: #9aa2b4; margin: 0 0 18px; }
+    .demo-tones { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .demo-tone-card { padding: 14px; border: 1px solid #2a2e38; border-radius: 8px; background: #14161b; }
+    .demo-tone-card b { display: block; margin-bottom: 5px; }
+    .demo-tone-card small { display: block; min-height: 34px; color: #8d93a0; }
+    .demo-tone-card button { margin: 10px 6px 0 0; padding: 6px 10px; border: 1px solid #343946; border-radius: 5px; }
+    .demo-tone-card button:hover { background: #252933; }
+    .demo-tone-status { margin-top: 16px; color: #d7ed65; }
+    .t3v > .tray { display: none !important; }
+</style>
+"""
+
+_OFFLINE_BANNER_STYLE = """
 <style>
     .app { height: calc(100% - 36px); margin-top: 36px; }
     .demo-banner { position: fixed; z-index: 10000; inset: 0 0 auto; height: 36px; display: flex; align-items: center;
@@ -1459,26 +1479,55 @@ def offline_page(source: str) -> str:
         .demo-tools { max-width: 100%; flex-wrap: wrap; gap: 4px; }
         .demo-tools button { padding: 4px 7px; }
     }
-    .demo-tone { padding: 22px; color: #eceef2; height: 100%; overflow: auto; }
-    .demo-tone h2 { margin: 0 0 6px; font-size: 22px; }
-    .demo-tone p { color: #9aa2b4; margin: 0 0 18px; }
-    .demo-tones { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
-    .demo-tone-card { padding: 14px; border: 1px solid #2a2e38; border-radius: 8px; background: #14161b; }
-    .demo-tone-card b { display: block; margin-bottom: 5px; }
-    .demo-tone-card small { display: block; min-height: 34px; color: #8d93a0; }
-    .demo-tone-card button { margin: 10px 6px 0 0; padding: 6px 10px; border: 1px solid #343946; border-radius: 5px; }
-    .demo-tone-card button:hover { background: #252933; }
-    .demo-tone-status { margin-top: 16px; color: #d7ed65; }
   .tuner-overlay { position: fixed; z-index: 12000; inset: 70px 20px 20px; display: grid; place-items: center;
     background: rgb(12 13 16 / .96); border: 1px solid #2a2e38; border-radius: 8px; }
   .tuner-box { width: min(520px, calc(100vw - 40px)); text-align: center; }
   .tuner-note { min-height: 132px; display: grid; place-items: center; font: 700 96px/1 'Segoe UI Variable',sans-serif; }
   .tuner-readout { color: #9aa2b4; font: 500 18px/1.4 'Segoe UI',sans-serif; }
   .tuner-actions { display: flex; justify-content: center; gap: 8px; margin-top: 20px; }
-    .t3v > .tray { display: none !important; }
 </style>
 """
-    bridge = r"""
+
+# What both hosts add to the page: the sample Tone list in place of the TONE3000 pane, and Focus Mode switched off
+# (it is HX Edit's own pane). `host` is the page's host (window.chrome.webview), set by the host script.
+_DEMO_HELPERS_JS = r"""
+    const disableHardwareNavigation = () => {
+        const focusButton = document.getElementById('toFocus');
+        if (focusButton) { focusButton.disabled = true; focusButton.title = 'Focus Mode nécessite HX Edit'; }
+    };
+    const renderOfflineTone = () => {
+        const web = document.querySelector('#vbody .t3web');
+        if (!web || web.dataset.offlineTone === 'ready') return;
+        web.dataset.offlineTone = 'ready';
+        const page = document.createElement('section'); page.className = 'demo-tone';
+        const heading = document.createElement('h2'); heading.textContent = 'TONE3000 · sélection de démo';
+        const intro = document.createElement('p'); intro.textContent = 'Trois captures fictives à affecter au bloc sélectionné. Prévisualisation visuelle uniquement, sans audio ni connexion réseau.';
+        const cards = document.createElement('div'); cards.className = 'demo-tones';
+        const status = document.createElement('div'); status.className = 'demo-tone-status'; status.setAttribute('role', 'status');
+        const samples = [
+            {slot: 1, name: 'Brit Gold Demo', detail: 'Amp · crunchy British combo'},
+            {slot: 2, name: 'US Deluxe Demo', detail: 'Amp · clean American vintage'},
+            {slot: 3, name: 'Warm Bass Demo', detail: 'Amp · round studio bass'}
+        ];
+        for (const sample of samples) {
+            const card = document.createElement('article'); card.className = 'demo-tone-card';
+            const name = document.createElement('b'); name.textContent = sample.name;
+            const detail = document.createElement('small'); detail.textContent = sample.detail;
+            const preview = document.createElement('button'); preview.type = 'button'; preview.textContent = 'Prévisualiser';
+            preview.onclick = () => { status.textContent = 'Aperçu visuel uniquement: aucun son en mode hors ligne.'; };
+            const use = document.createElement('button'); use.type = 'button'; use.textContent = 'Affecter au bloc';
+            use.onclick = () => { if (host) host.postMessage(JSON.stringify({name: 'demoTone', value: {slot: sample.slot}})); };
+            card.append(name, detail, preview, use); cards.append(card);
+        }
+        page.append(heading, intro, cards, status); web.replaceChildren(page);
+    };
+"""
+
+
+def _offline_script() -> str:
+    """The page's host in a plain browser: window.chrome.webview, file inputs for the library's choose requests, the
+    demo's Tuner and the banner with the demo's own tools (the Electron app puts these in its preload and menus)."""
+    return r"""
 (() => {
   const listeners = new Set();
     let actionQueue = Promise.resolve();
@@ -1576,36 +1625,7 @@ def offline_page(source: str) -> str:
             }; update();
         }).catch(() => { readout.textContent='Microphone refusé ou indisponible'; });
     };
-    const disableHardwareNavigation = () => {
-        const focusButton = document.getElementById('toFocus');
-        if (focusButton) { focusButton.disabled = true; focusButton.title = 'Focus Mode nécessite HX Edit'; }
-    };
-    const renderOfflineTone = () => {
-        const web = document.querySelector('#vbody .t3web');
-        if (!web || web.dataset.offlineTone === 'ready') return;
-        web.dataset.offlineTone = 'ready';
-        const page = document.createElement('section'); page.className = 'demo-tone';
-        const heading = document.createElement('h2'); heading.textContent = 'TONE3000 · sélection de démo';
-        const intro = document.createElement('p'); intro.textContent = 'Trois captures fictives à affecter au bloc sélectionné. Prévisualisation visuelle uniquement, sans audio ni connexion réseau.';
-        const cards = document.createElement('div'); cards.className = 'demo-tones';
-        const status = document.createElement('div'); status.className = 'demo-tone-status'; status.setAttribute('role', 'status');
-        const samples = [
-            {slot: 1, name: 'Brit Gold Demo', detail: 'Amp · crunchy British combo'},
-            {slot: 2, name: 'US Deluxe Demo', detail: 'Amp · clean American vintage'},
-            {slot: 3, name: 'Warm Bass Demo', detail: 'Amp · round studio bass'}
-        ];
-        for (const sample of samples) {
-            const card = document.createElement('article'); card.className = 'demo-tone-card';
-            const name = document.createElement('b'); name.textContent = sample.name;
-            const detail = document.createElement('small'); detail.textContent = sample.detail;
-            const preview = document.createElement('button'); preview.type = 'button'; preview.textContent = 'Prévisualiser';
-            preview.onclick = () => { status.textContent = 'Aperçu visuel uniquement: aucun son en mode hors ligne.'; };
-            const use = document.createElement('button'); use.type = 'button'; use.textContent = 'Affecter au bloc';
-            use.onclick = () => webview.postMessage(JSON.stringify({name: 'demoTone', value: {slot: sample.slot}}));
-            card.append(name, detail, preview, use); cards.append(card);
-        }
-        page.append(heading, intro, cards, status); web.replaceChildren(page);
-    };
+""" + _DEMO_HELPERS_JS + r"""
   const webview = {
     addEventListener(type, callback) { if (type === 'message') listeners.add(callback); },
     postMessage(raw) {
@@ -1617,6 +1637,7 @@ def offline_page(source: str) -> str:
         .catch(() => window.workbenchReceive({type: 'notice', text: 'Le serveur de démo local ne répond plus.'}));
     }
   };
+  const host = webview;
   window.chrome = window.chrome || {};
   window.chrome.webview = webview;
   document.addEventListener('DOMContentLoaded', () => {
@@ -1705,6 +1726,30 @@ def offline_page(source: str) -> str:
   });
 })();
 """
+
+
+def _embedded_script() -> str:
+    """The page inside the Electron app: electron/preload.js has already made the host (window.chrome.webview). Here
+    only the sample Tone list and Focus Mode's switch are added: no banner, no file inputs, no Tuner of its own (the
+    page has one)."""
+    return r"""
+(() => {
+  const host = window.chrome && window.chrome.webview;
+""" + _DEMO_HELPERS_JS + r"""
+  document.addEventListener('DOMContentLoaded', () => {
+    const navObserver = new MutationObserver(() => { disableHardwareNavigation(); renderOfflineTone(); });
+    navObserver.observe(document.body, {childList: true, subtree: true});
+    disableHardwareNavigation();
+    renderOfflineTone();
+  });
+})();
+"""
+
+
+def _demo_source(source: str) -> str:
+    """workbench.html as the offline Workbench shows it: the same page, with the demo's own words (nothing is on the
+    Floor) and its own sample Tone list (there is no TONE3000 pane to load the site in). The script insertion point is
+    left for the caller."""
     old_pages = "const OLD_PAGES = new Set(['tone']);"
     if source.count(old_pages) != 1:
         raise ValueError("Could not find the TONE3000 host switch.")
@@ -1736,20 +1781,36 @@ def offline_page(source: str) -> str:
     source = source.replace("Put on the Floor uses the original", "Demo uses the original")
     source = source.replace("verified ? 'Use on the selected block' : 'Put on the Floor'", "verified ? 'Use on selected block' : 'Add to demo chain'")
     source = source.replace("Captures and IRs share the Floor’s 128 IR slots.", "Captures and IRs share 128 demo slots.")
+    return source
+
+
+def _with_demo_script(source: str, style: str, script: str) -> str:
     marker = "<script>\n'use strict';"
     if source.count(marker) != 1:
         raise ValueError("Could not find the Workbench script insertion point.")
     source = source.replace("</head>", style + "</head>", 1)
-    return source.replace(marker, "<script>\n" + bridge + "\n'use strict';", 1)
+    return source.replace(marker, "<script>\n" + script + "\n'use strict';", 1)
+
+
+def offline_page(source: str) -> str:
+    """The page in a plain browser: workbench_demo's own script is the page's host, with the demo's banner and tools."""
+    return _with_demo_script(_demo_source(source), _DEMO_TONE_STYLE + _OFFLINE_BANNER_STYLE, _offline_script())
+
+
+def embedded_page(source: str) -> str:
+    """The page in the Electron app: electron/preload.js is the page's host, and the app's own menus are its tools."""
+    return _with_demo_script(_demo_source(source), _DEMO_TONE_STYLE, _embedded_script())
 
 
 class DemoServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, session: DemoSession, asset_folders: dict[str, Path]):
+    def __init__(self, address, session: DemoSession, asset_folders: dict[str, Path], embedded: bool = False):
         self.session = session
         self.asset_folders = asset_folders
+        # (embedded: the desktop app serves the page: its preload script is the page's host, with no browser banner)
+        self.embedded = embedded
         super().__init__(address, DemoHandler)
 
 
@@ -1760,7 +1821,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path in ("/", "/workbench.html"):
             source = (ROOT / "workbench.html").read_text(encoding="utf-8")
-            self._send(200, offline_page(source).encode("utf-8"), "text/html; charset=utf-8")
+            page = embedded_page(source) if self.server.embedded else offline_page(source)
+            self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/api/boot":
             self._json(200, self.server.session.boot_messages())
         elif path == "/api/preset":
@@ -1896,26 +1958,51 @@ def make_catalog(resources: Path) -> tuple[dict, dict[str, Path]]:
     return localize_asset_urls(found), folders
 
 
+def create_server(resources: Path, port: int = 0, *, embedded: bool = False) -> DemoServer:
+    """The Workbench's local server on 127.0.0.1:port (0: any free port), with the catalog HX Edit's own files make.
+    embedded: the desktop app (electron/main.js) is the host and its preload script the page's window.chrome.webview."""
+    catalog, folders = make_catalog(resources)
+    return DemoServer(("127.0.0.1", port), DemoSession(catalog), folders, embedded=embedded)
+
+
+# The desktop app reads this line on stdout to learn the address it listens on (electron/src/backend.js).
+READY_PREFIX = "HX_EDIT_UNBOUND_READY "
+
+
+def _stop_when_stdin_closes(server: DemoServer) -> None:
+    """The desktop app holds this process's stdin open while it runs: when that closes (the app quit or crashed), stop
+    serving instead of being left listening on a port nobody knows."""
+    try:
+        sys.stdin.buffer.read()
+    except (OSError, ValueError):
+        pass
+    server.shutdown()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Open the HX Edit Unbound Workbench in an offline browser demo.")
     parser.add_argument("--resources", help="HX Edit 3.82 res folder; discovered automatically when omitted")
     parser.add_argument("--port", type=int, default=0, help="local port (default: choose an available port)")
     parser.add_argument("--no-browser", action="store_true", help="serve the demo without opening a browser")
+    parser.add_argument("--electron", action="store_true",
+                        help="serve the desktop app's page, print one ready line on stdout and stop when stdin closes")
     args = parser.parse_args(argv)
     resources = find_resources(args.resources)
     if resources is None:
         parser.error("HX Edit resources were not found; pass --resources PATH_TO_RES")
     try:
-        catalog, folders = make_catalog(resources)
-        session = DemoSession(catalog)
+        server = create_server(resources, args.port, embedded=args.electron)
     except (OSError, ValueError, KeyError) as error:
         parser.error(f"could not build the local demo catalog: {error}")
-    server = DemoServer(("127.0.0.1", args.port), session, folders)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    print(f"Workbench demo: {url}")
-    print("Offline and in-memory only. Stop with Ctrl+C.")
-    if not args.no_browser:
-        webbrowser.open(url)
+    if args.electron:
+        print(READY_PREFIX + json.dumps({"url": url, "port": server.server_address[1]}), flush=True)
+        threading.Thread(target=_stop_when_stdin_closes, args=(server,), daemon=True).start()
+    else:
+        print(f"Workbench demo: {url}")
+        print("Offline and in-memory only. Stop with Ctrl+C.")
+        if not args.no_browser:
+            webbrowser.open(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
