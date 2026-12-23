@@ -14,6 +14,11 @@ function createBridge({ baseUrl, invoke, fetchImpl = (...args) => fetch(...args)
 
   const deliver = messages => {
     for (const data of Array.isArray(messages) ? messages : []) {
+      // The demo's other page: the Focus view (/focus) from the Workbench's Editor | Focus switch, and back.
+      if (data && data.type === 'demoNavigate' && typeof data.href === 'string' && typeof window !== 'undefined' && window.location) {
+        window.location.assign(url(data.href));
+        continue;
+      }
       if (data && data.type === 'state' && typeof window !== 'undefined') window.__demoState = data.state;
       for (const callback of Array.from(listeners)) {
         try {

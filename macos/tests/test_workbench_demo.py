@@ -181,13 +181,42 @@ class DemoStateTests(unittest.TestCase):
         self.assertIn("const OLD_PAGES = new Set();", page)
         self.assertIn("TONE3000 · demo selection", page)
         self.assertIn("demoTone", page)
-        self.assertIn("disableHardwareNavigation", page)
+        self.assertNotIn("disableHardwareNavigation", page)       # (Focus Mode's switch leads to the Focus view)
+        self.assertNotIn("focusButton.disabled", page)
         self.assertIn("window.chrome && window.chrome.webview", page)
         # the app's preload is the page's host: no banner, no file inputs, no Tuner of its own
         self.assertNotIn("demo-banner", page)
         self.assertNotIn("window.chrome.webview = webview", page)
         self.assertNotIn("Microphone tuner", page)
         self.assertNotIn("webkitdirectory", page)
+
+    def test_focus_mode_s_switch_leads_to_the_focus_view_and_back(self):
+        # The Focus view is Focus Mode's own page (focus_view.html), the same demo session behind it: the Workbench's
+        # Editor | Focus switch and Focus view's Editor button are navigation messages, and the server serves both pages.
+        import urllib.request
+        session = workbench_demo.DemoSession(catalog())
+        self.assertEqual(session.handle({"name": "menu", "value": "focus"}), [{"type": "demoNavigate", "href": "/focus"}])
+        self.assertEqual(session.handle({"name": "exit"}), [{"type": "demoNavigate", "href": "/"}])
+        self.assertEqual(session.handle({"name": "menu", "value": "classic"})[0]["type"], "notice")
+        source = (workbench_demo.ROOT / "focus_view.html").read_text(encoding="utf-8")
+        self.assertIn("ask('exit')", source)                       # (its Editor button)
+        # the browser demo's host navigates on that message, and its notices reach either page
+        page = workbench_demo.offline_focus_page(source)
+        self.assertIn("data.type === 'demoNavigate'", page)
+        self.assertIn("window.workbenchReceive || window.focusReceive", page)
+        self.assertIn("window.chrome.webview = webview", page)
+        self.assertIn("pane_controls.js", page)
+        self.assertIs(workbench_demo.embedded_focus_page(source), source)      # (the app's preload is its host)
+        with running(embedded=True) as url:
+            focus = urllib.request.urlopen(url + "focus", timeout=5).read().decode("utf-8")
+            self.assertIn("<title>Focus Mode</title>", focus)
+            self.assertIn("window.focusReceive = receive;", focus)
+            workbench = urllib.request.urlopen(url, timeout=5).read().decode("utf-8")
+            self.assertIn("const OLD_PAGES = new Set();", workbench)
+            request = urllib.request.Request(url + "api/action", data=json.dumps({"name": "menu", "value": "focus"}).encode("utf-8"),
+                                             headers={"Content-Type": "application/json"})
+            self.assertEqual(json.loads(urllib.request.urlopen(request, timeout=5).read()),
+                             [{"type": "demoNavigate", "href": "/focus"}])
 
     def test_only_local_focus_asset_urls_are_rewritten(self):
         found = workbench_demo.localize_asset_urls({"picture": "https://models.focus.example/amp.png",

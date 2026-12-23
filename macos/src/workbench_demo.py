@@ -185,6 +185,15 @@ class DemoSession:
         if not isinstance(request, dict) or not isinstance(request.get("name"), str):
             return self._notice("Invalid demo request.")
         name, value = request["name"], request.get("value")
+        if name == "menu":
+            # The Workbench's Editor | Focus switch (and its Unbound menu): the Focus view is the demo's second page,
+            # /focus (focus_view.html), the same session behind it (preset, selected block, undo).
+            if value == "focus":
+                return [{"type": "demoNavigate", "href": "/focus"}]
+            return self._notice("This action is not available in the offline demo.")
+        if name == "exit":
+            # Focus view's Editor button: back to the Workbench, the same session.
+            return [{"type": "demoNavigate", "href": "/"}]
         if name == "floor":
             if isinstance(value, dict) and value.get("do") == "refresh":
                 return [{"type": "floor", "floor": {"demo": True, "packs": [], "choice": None}}]
@@ -1457,7 +1466,8 @@ class DemoSession:
         return result
 
     def _dsp_state(self) -> list[dict]:
-        return [{"used": self._dsp_cost(dsp), "budget": 75, "level": "over" if self._dsp_cost(dsp) > 75 else ""}
+        # (to one decimal, as the Floor's own meter reads: 43.7 of 75, not the sum of the models' float figures)
+        return [{"used": round(self._dsp_cost(dsp), 1), "budget": 75, "level": "over" if self._dsp_cost(dsp) > 75 else ""}
                 for dsp in (0, 1)]
 
     def _messages(self) -> list[dict]:
@@ -1518,13 +1528,9 @@ _OFFLINE_BANNER_STYLE = """
 </style>
 """
 
-# What both hosts add to the page: the sample Tone list in place of the TONE3000 pane, and Focus Mode switched off
-# (it is HX Edit's own pane). `host` is the page's host (window.chrome.webview), set by the host script.
+# What both hosts add to the page: the sample Tone list in place of the TONE3000 pane. `host` is the page's host
+# (window.chrome.webview), set by the host script. Focus Mode's switch stays live: it leads to the Focus view (/focus).
 _DEMO_HELPERS_JS = r"""
-    const disableHardwareNavigation = () => {
-        const focusButton = document.getElementById('toFocus');
-        if (focusButton) { focusButton.disabled = true; focusButton.title = 'Focus Mode needs HX Edit'; }
-    };
     const renderOfflineTone = () => {
         const web = document.querySelector('#vbody .t3web');
         if (!web || web.dataset.offlineTone === 'ready') return;
@@ -1561,7 +1567,10 @@ def _offline_script() -> str:
 (() => {
   const listeners = new Set();
     let actionQueue = Promise.resolve();
+    // (the page's own receive, for the host's notices: the Workbench's or Focus view's)
+    const notify = message => { const receive = window.workbenchReceive || window.focusReceive; if (receive) receive(message); };
     const deliver = messages => messages.forEach(data => {
+        if (data && data.type === 'demoNavigate') { window.location.href = data.href; return; }   // (/focus, or back)
         if (data && data.type === 'state') window.__demoState = data.state;
         listeners.forEach(callback => callback({data}));
     });
@@ -1578,7 +1587,7 @@ def _offline_script() -> str:
                 });
                 deliver(await response.json());
             }
-        }).catch(() => window.workbenchReceive({type: 'notice', text: 'Could not import the NAM file into the demo.'}));
+        }).catch(() => notify({type: 'notice', text: 'Could not import the NAM file into the demo.'}));
     };
     const chooseDemoFile = request => {
         if (!request || request.name !== 'choose') return false;
@@ -1593,7 +1602,7 @@ def _offline_script() -> str:
             const link = document.createElement('a'); link.href = '/api/library/' + choice.id + '.nam';
             link.download = 'hx-demo-capture.nam'; link.click(); return true;
         }
-        window.workbenchReceive({type: 'notice', text: 'File dialogs are not available in this view.'});
+        notify({type: 'notice', text: 'File dialogs are not available in this view.'});
         return true;
     };
     const uploadDemoPicture = async file => {
@@ -1664,7 +1673,7 @@ def _offline_script() -> str:
       catch (_) { return; }
             if (chooseDemoFile(request)) return;
             actionQueue = actionQueue.then(() => send('/api/action', request))
-        .catch(() => window.workbenchReceive({type: 'notice', text: 'The local demo server is not responding.'}));
+        .catch(() => notify({type: 'notice', text: 'The local demo server is not responding.'}));
     }
   };
   const host = webview;
@@ -1686,7 +1695,7 @@ def _offline_script() -> str:
             const downloadPreset = () => {
                 const link = document.createElement('a');
                 link.href = '/api/preset.json'; link.download = 'hx-edit-unbound-demo.json'; link.click();
-                window.workbenchReceive({type: 'notice', text: 'Preset JSON downloaded; nothing is sent to the Floor.'});
+                notify({type: 'notice', text: 'Preset JSON downloaded; nothing is sent to the Floor.'});
             };
             tools.append(button('Tuner', startTuner),
                          button('Import NAM', () => namInput.click()),
@@ -1700,7 +1709,7 @@ def _offline_script() -> str:
                                  link.href = URL.createObjectURL(await response.blob());
                                  link.download = 'hx-edit-unbound-demo.hls'; link.click();
                                  URL.revokeObjectURL(link.href);
-                             } catch (_) { window.workbenchReceive({type: 'notice', text: 'Could not export the demo HLS.'}); }
+                             } catch (_) { notify({type: 'notice', text: 'Could not export the demo HLS.'}); }
                          }));
             const saveButton = document.getElementById('save');
             if (saveButton) {
@@ -1719,8 +1728,8 @@ def _offline_script() -> str:
                 const document = JSON.parse(await selected.text());
                 const messages = await send('/api/preset', document);
                 if (messages.some(message => message.type === 'notice')) return;
-                window.workbenchReceive({type: 'notice', text: 'Preset JSON loaded into the demo memory.'});
-            } catch (_) { window.workbenchReceive({type: 'notice', text: 'Import refused: the JSON file is not valid.'}); }
+                notify({type: 'notice', text: 'Preset JSON loaded into the demo memory.'});
+            } catch (_) { notify({type: 'notice', text: 'Import refused: the JSON file is not valid.'}); }
         };
         namInput = document.createElement('input'); namInput.type = 'file'; namInput.accept = '.nam'; namInput.multiple = true; namInput.hidden = true;
         folderInput = document.createElement('input'); folderInput.type = 'file'; folderInput.accept = '.nam'; folderInput.multiple = true;
@@ -1732,7 +1741,7 @@ def _offline_script() -> str:
             const selected = pictureInput.files && pictureInput.files[0]; pictureInput.value = '';
             if (!selected) return;
             try { await uploadDemoPicture(selected); }
-            catch (_) { window.workbenchReceive({type: 'notice', text: 'Could not import the temporary PNG.'}); }
+            catch (_) { notify({type: 'notice', text: 'Could not import the temporary PNG.'}); }
         };
         nativeFile.onchange = async () => {
             const selected = nativeFile.files && nativeFile.files[0]; nativeFile.value = '';
@@ -1743,14 +1752,14 @@ def _offline_script() -> str:
                 });
                 const messages = await response.json();
                 deliver(messages);
-            } catch (_) { window.workbenchReceive({type: 'notice', text: 'Could not import the native Helix file.'}); }
+            } catch (_) { notify({type: 'notice', text: 'Could not import the native Helix file.'}); }
         };
         banner.append(label, tools, file, nativeFile);
         document.body.append(namInput, folderInput, pictureInput);
     document.body.prepend(banner);
-        const navObserver = new MutationObserver(() => { disableHardwareNavigation(); renderOfflineTone(); });
+        const navObserver = new MutationObserver(() => { renderOfflineTone(); });
         navObserver.observe(document.body, {childList: true, subtree: true});
-        disableHardwareNavigation();
+        renderOfflineTone();
         fetch('/api/boot').then(response => response.json()).then(deliver)
             .catch(() => { label.textContent = 'OFFLINE DEMO · CATALOG LOAD ERROR'; });
   });
@@ -1760,16 +1769,14 @@ def _offline_script() -> str:
 
 def _embedded_script() -> str:
     """The page inside the Electron app: electron/preload.js has already made the host (window.chrome.webview). Here
-    only the sample Tone list and Focus Mode's switch are added: no banner, no file inputs, no Tuner of its own (the
-    page has one)."""
+    only the sample Tone list is added: no banner, no file inputs, no Tuner of its own (the page has one)."""
     return r"""
 (() => {
   const host = window.chrome && window.chrome.webview;
 """ + _DEMO_HELPERS_JS + r"""
   document.addEventListener('DOMContentLoaded', () => {
-    const navObserver = new MutationObserver(() => { disableHardwareNavigation(); renderOfflineTone(); });
+    const navObserver = new MutationObserver(() => { renderOfflineTone(); });
     navObserver.observe(document.body, {childList: true, subtree: true});
-    disableHardwareNavigation();
     renderOfflineTone();
   });
 })();
@@ -1832,6 +1839,17 @@ def embedded_page(source: str) -> str:
     return _with_demo_script(_demo_source(source), _DEMO_TONE_STYLE, _embedded_script())
 
 
+def offline_focus_page(source: str) -> str:
+    """Focus view in a plain browser: Focus Mode's own page (focus_view.html), with the demo's host and banner. It is
+    the same demo session as the Workbench: the preset, the block you picked and the undo history are the same."""
+    return _with_demo_script(source, _OFFLINE_BANNER_STYLE, _offline_script())
+
+
+def embedded_focus_page(source: str) -> str:
+    """Focus view in the Electron app: electron/preload.js is the page's host, nothing is added."""
+    return source
+
+
 class DemoServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -1852,6 +1870,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         if path in ("/", "/workbench.html"):
             source = (ROOT / "workbench.html").read_text(encoding="utf-8")
             page = embedded_page(source) if self.server.embedded else offline_page(source)
+            self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+        elif path in ("/focus", "/focus_view.html"):
+            source = (ROOT / "focus_view.html").read_text(encoding="utf-8")
+            page = embedded_focus_page(source) if self.server.embedded else offline_focus_page(source)
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/api/boot":
             self._json(200, self.server.session.boot_messages())

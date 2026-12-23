@@ -164,3 +164,8 @@ workbench.html  ⇄  window.chrome.webview (preload / bridge.js)  ⇄  http://12
 The backend prints one ready line on stdout (`HX_EDIT_UNBOUND_READY {"url": …, "port": …}`), and stops by itself when
 its stdin closes — so it cannot outlive the app. `--electron` serves `workbench_demo.embedded_page()`: the same offline
 Workbench page without the browser's banner and file inputs.
+
+**Editor | Focus** in the Workbench's top bar opens the **Focus view** (`/focus`): Focus Mode's own page
+(`focus_view.html`) in the same window and the same session — the preset, the block you picked and the undo history are
+the same, and its **Editor** button comes back. The backend answers those two asks (`menu` `focus`, `exit`) with
+`{type: "demoNavigate", href}` and the bridge moves the window there; the browser demo's host does the same.

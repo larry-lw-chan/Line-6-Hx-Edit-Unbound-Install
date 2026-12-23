@@ -43,7 +43,7 @@ the Xcode command line tools; details, options and the Windows notes are in [ele
 
 ## Compatibility on macOS
 
-* **Desktop app (`electron/`, Intel &amp; Apple Silicon):** the Workbench in its own window, offline and in-memory, with a bundled Python runtime; the app's own menus replace the browser demo's banner (import NAM captures and folders, Helix HLX/HLS/HLB files, preset JSON import/export, Tuner, TONE3000 key). The live HX Edit NAM session is offered on Apple Silicon.
+* **Desktop app (`electron/`, Intel &amp; Apple Silicon):** the Workbench in its own window, offline and in-memory, with a bundled Python runtime; the app's own menus replace the browser demo's banner (import NAM captures and folders, Helix HLX/HLS/HLB files, preset JSON import/export, Tuner, TONE3000 key). **Editor | Focus** opens the Focus view (Focus Mode's page, the same session) and its **Editor** button comes back. The live HX Edit NAM session is offered on Apple Silicon.
 * **Offline Workbench (`--demo`, Intel &amp; Apple Silicon):** Works across all Macs with official **Line 6 HX Edit 3.82** installed in `/Applications/Line6/HX Edit.app`.
 * **Patched USB `HX Edit NAM` mode (`src/start-hx-edit-nam-macos.py` &amp; `src/build-macos.py`):** **Apple Silicon (`arm64`) only**; injects Frida Gadget + WebKit TONE3000 into a local copy of `HX Edit.app`, including the **TONE3000 key** manager button (`tone_card.html` / `tone_side.html`) and `bash macos/start-macos.sh --tone-key` storing the publishable key in `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key`.
 * **Windows-only overlays:** C# WinForms / WebView2 (`NamLibrary.exe`, `FocusView.exe`, `start-hx-edit-nam.pyw`) only run on Windows.

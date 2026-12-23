@@ -72,6 +72,23 @@ test('boot asks the backend for the demo state once the page has loaded', async 
   assert.deepEqual(got, [{ type: 'catalog', catalog: {} }]);
 });
 
+test('the Focus view is another page of the same session: a demoNavigate message moves the window there and back', async () => {
+  const { fetchImpl } = recorder({ '/api/action': [{ type: 'demoNavigate', href: '/focus' }] });
+  const bridge = createBridge({ baseUrl: 'http://127.0.0.1:9999', invoke: async () => [], fetchImpl });
+  const moved = [], got = [];
+  const previous = global.window;
+  global.window = { location: { assign: href => moved.push(href) } };
+  try {
+    bridge.webview.addEventListener('message', event => got.push(event.data));
+    bridge.webview.postMessage(JSON.stringify({ name: 'menu', value: 'focus' }));
+    await tick();
+  } finally {
+    global.window = previous;
+  }
+  assert.deepEqual(moved, ['http://127.0.0.1:9999/focus']);    // (/focus: Focus Mode's own page, same backend)
+  assert.deepEqual(got, []);                                   // (the page is replaced: the page itself is not handed it)
+});
+
 test('messages from the app menus are delivered like the backend\'s own', () => {
   const bridge = createBridge({ baseUrl: 'http://127.0.0.1:9999', invoke: async () => [], fetchImpl: async () => ({ json: async () => [] }) });
   const got = [];

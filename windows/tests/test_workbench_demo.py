@@ -157,6 +157,22 @@ class DemoStateTests(unittest.TestCase):
         self.assertIn("Télécharger le preset de démo en JSON", page)
         self.assertNotIn("nav[aria-label=\"Library\"] button", page)
 
+    def test_focus_mode_s_switch_leads_to_the_focus_view_and_back(self):
+        # La vue Focus est la page de Focus Mode elle-même (focus_view.html), la même session de démo derrière elle : le
+        # commutateur Editor | Focus du Workbench et le bouton Editor de la vue Focus sont des messages de navigation.
+        source = (workbench_demo.ROOT / "focus_view.html").read_text(encoding="utf-8")
+        self.assertIn("ask('exit')", source)                       # (son bouton Editor)
+        page = workbench_demo.offline_focus_page(source)
+        self.assertIn("data.type === 'demoNavigate'", page)       # (l'hôte du navigateur navigue sur ce message)
+        self.assertIn("window.workbenchReceive || window.focusReceive", page)
+        self.assertIn("window.chrome.webview = webview", page)
+        self.assertIn("pane_controls.js", page)
+        session = workbench_demo.DemoSession(catalog())
+        self.assertEqual(session.handle({"name": "menu", "value": "focus"}), [{"type": "demoNavigate", "href": "/focus"}])
+        self.assertEqual(session.handle({"name": "exit"}), [{"type": "demoNavigate", "href": "/"}])
+        self.assertEqual(session.handle({"name": "menu", "value": "classic"})[0]["type"], "notice")
+        self.assertNotIn("focusButton.disabled", page)            # (le commutateur n'est plus éteint dans la démo)
+
     def test_only_local_focus_asset_urls_are_rewritten(self):
         found = workbench_demo.localize_asset_urls({"picture": "https://models.focus.example/amp.png",
                                                     "other": "https://example.com/image.png"})

@@ -180,6 +180,15 @@ class DemoSession:
         if not isinstance(request, dict) or not isinstance(request.get("name"), str):
             return self._notice("Requête de démo invalide.")
         name, value = request["name"], request.get("value")
+        if name == "menu":
+            # Le commutateur Editor | Focus du Workbench (et son menu Unbound) : la vue Focus est la seconde page de la
+            # démo, /focus (focus_view.html), la même session derrière elle (preset, bloc sélectionné, undo).
+            if value == "focus":
+                return [{"type": "demoNavigate", "href": "/focus"}]
+            return self._notice("Action indisponible dans cette démo hors ligne.")
+        if name == "exit":
+            # Le bouton Editor de la vue Focus : retour au Workbench, la même session.
+            return [{"type": "demoNavigate", "href": "/"}]
         if name == "floor":
             if isinstance(value, dict) and value.get("do") == "refresh":
                 return [{"type": "floor", "floor": {"demo": True, "packs": [], "choice": None}}]
@@ -1451,7 +1460,8 @@ class DemoSession:
         return result
 
     def _dsp_state(self) -> list[dict]:
-        return [{"used": self._dsp_cost(dsp), "budget": 75, "level": "over" if self._dsp_cost(dsp) > 75 else ""}
+        # (à une décimale, comme le compteur du Floor : 43,7 sur 75, pas la somme des flottants des modèles)
+        return [{"used": round(self._dsp_cost(dsp), 1), "budget": 75, "level": "over" if self._dsp_cost(dsp) > 75 else ""}
                 for dsp in (0, 1)]
 
     def _messages(self) -> list[dict]:
@@ -1463,8 +1473,7 @@ class DemoSession:
         return [{"type": "notice", "text": text}]
 
 
-def offline_page(source: str) -> str:
-    style = """
+_OFFLINE_STYLE = """
 <style>
     .app { height: calc(100% - 36px); margin-top: 36px; }
     .demo-banner { position: fixed; z-index: 10000; inset: 0 0 auto; height: 36px; display: flex; align-items: center;
@@ -1503,11 +1512,16 @@ def offline_page(source: str) -> str:
     .t3v > .tray { display: none !important; }
 </style>
 """
-    bridge = r"""
+
+
+_OFFLINE_SCRIPT = r"""
 (() => {
   const listeners = new Set();
     let actionQueue = Promise.resolve();
+    // (le receive de la page, pour les avis de l'hôte : celui du Workbench ou celui de la vue Focus)
+    const notify = message => { const receive = window.workbenchReceive || window.focusReceive; if (receive) receive(message); };
     const deliver = messages => messages.forEach(data => {
+        if (data && data.type === 'demoNavigate') { window.location.href = data.href; return; }   // (/focus, ou retour)
         if (data && data.type === 'state') window.__demoState = data.state;
         listeners.forEach(callback => callback({data}));
     });
@@ -1524,7 +1538,7 @@ def offline_page(source: str) -> str:
                 });
                 deliver(await response.json());
             }
-        }).catch(() => window.workbenchReceive({type: 'notice', text: 'Import NAM temporaire impossible.'}));
+        }).catch(() => notify({type: 'notice', text: 'Import NAM temporaire impossible.'}));
     };
     const chooseDemoFile = request => {
         if (!request || request.name !== 'choose') return false;
@@ -1539,7 +1553,7 @@ def offline_page(source: str) -> str:
             const link = document.createElement('a'); link.href = '/api/library/' + choice.id + '.nam';
             link.download = 'hx-demo-capture.nam'; link.click(); return true;
         }
-        window.workbenchReceive({type: 'notice', text: 'Choix de fichier indisponible dans cette vue.'});
+        notify({type: 'notice', text: 'Choix de fichier indisponible dans cette vue.'});
         return true;
     };
     const uploadDemoPicture = async file => {
@@ -1601,10 +1615,6 @@ def offline_page(source: str) -> str:
             }; update();
         }).catch(() => { readout.textContent='Microphone refusé ou indisponible'; });
     };
-    const disableHardwareNavigation = () => {
-        const focusButton = document.getElementById('toFocus');
-        if (focusButton) { focusButton.disabled = true; focusButton.title = 'Focus Mode nécessite HX Edit'; }
-    };
     const renderOfflineTone = () => {
         const web = document.querySelector('#vbody .t3web');
         if (!web || web.dataset.offlineTone === 'ready') return;
@@ -1639,7 +1649,7 @@ def offline_page(source: str) -> str:
       catch (_) { return; }
             if (chooseDemoFile(request)) return;
             actionQueue = actionQueue.then(() => send('/api/action', request))
-        .catch(() => window.workbenchReceive({type: 'notice', text: 'Le serveur de démo local ne répond plus.'}));
+        .catch(() => notify({type: 'notice', text: 'Le serveur de démo local ne répond plus.'}));
     }
   };
   window.chrome = window.chrome || {};
@@ -1660,7 +1670,7 @@ def offline_page(source: str) -> str:
             const downloadPreset = () => {
                 const link = document.createElement('a');
                 link.href = '/api/preset.json'; link.download = 'hx-edit-unbound-demo.json'; link.click();
-                window.workbenchReceive({type: 'notice', text: 'Preset JSON téléchargé; aucune donnée n’est envoyée au Floor.'});
+                notify({type: 'notice', text: 'Preset JSON téléchargé; aucune donnée n’est envoyée au Floor.'});
             };
             tools.append(button('Tuner', startTuner),
                          button('Importer NAM', () => namInput.click()),
@@ -1674,7 +1684,7 @@ def offline_page(source: str) -> str:
                                  link.href = URL.createObjectURL(await response.blob());
                                  link.download = 'hx-edit-unbound-demo.hls'; link.click();
                                  URL.revokeObjectURL(link.href);
-                             } catch (_) { window.workbenchReceive({type: 'notice', text: 'Export HLS de démo impossible.'}); }
+                             } catch (_) { notify({type: 'notice', text: 'Export HLS de démo impossible.'}); }
                          }));
             const saveButton = document.getElementById('save');
             if (saveButton) {
@@ -1693,8 +1703,8 @@ def offline_page(source: str) -> str:
                 const document = JSON.parse(await selected.text());
                 const messages = await send('/api/preset', document);
                 if (messages.some(message => message.type === 'notice')) return;
-                window.workbenchReceive({type: 'notice', text: 'Preset JSON chargé en mémoire dans la démo.'});
-            } catch (_) { window.workbenchReceive({type: 'notice', text: 'Import refusé : le fichier JSON est invalide.'}); }
+                notify({type: 'notice', text: 'Preset JSON chargé en mémoire dans la démo.'});
+            } catch (_) { notify({type: 'notice', text: 'Import refusé : le fichier JSON est invalide.'}); }
         };
         namInput = document.createElement('input'); namInput.type = 'file'; namInput.accept = '.nam'; namInput.multiple = true; namInput.hidden = true;
         folderInput = document.createElement('input'); folderInput.type = 'file'; folderInput.accept = '.nam'; folderInput.multiple = true;
@@ -1706,7 +1716,7 @@ def offline_page(source: str) -> str:
             const selected = pictureInput.files && pictureInput.files[0]; pictureInput.value = '';
             if (!selected) return;
             try { await uploadDemoPicture(selected); }
-            catch (_) { window.workbenchReceive({type: 'notice', text: 'Import PNG temporaire impossible.'}); }
+            catch (_) { notify({type: 'notice', text: 'Import PNG temporaire impossible.'}); }
         };
         nativeFile.onchange = async () => {
             const selected = nativeFile.files && nativeFile.files[0]; nativeFile.value = '';
@@ -1717,19 +1727,23 @@ def offline_page(source: str) -> str:
                 });
                 const messages = await response.json();
                 deliver(messages);
-            } catch (_) { window.workbenchReceive({type: 'notice', text: 'Import Helix natif impossible.'}); }
+            } catch (_) { notify({type: 'notice', text: 'Import Helix natif impossible.'}); }
         };
         banner.append(label, tools, file, nativeFile);
         document.body.append(namInput, folderInput, pictureInput);
     document.body.prepend(banner);
-        const navObserver = new MutationObserver(() => { disableHardwareNavigation(); renderOfflineTone(); });
+        const navObserver = new MutationObserver(() => { renderOfflineTone(); });
         navObserver.observe(document.body, {childList: true, subtree: true});
-        disableHardwareNavigation();
+        renderOfflineTone();
         fetch('/api/boot').then(response => response.json()).then(deliver)
             .catch(() => { label.textContent = 'DÉMO HORS LIGNE · ERREUR DE CHARGEMENT DU CATALOGUE'; });
   });
 })();
 """
+
+
+def offline_page(source: str) -> str:
+    """Le Workbench dans un navigateur : workbench.html avec les mots de la démo, son hôte et son bandeau."""
     old_pages = "const OLD_PAGES = new Set(['tone']);"
     if source.count(old_pages) != 1:
         raise ValueError("Could not find the TONE3000 host switch.")
@@ -1761,11 +1775,21 @@ def offline_page(source: str) -> str:
     source = source.replace("Put on the Floor uses the original", "Demo uses the original")
     source = source.replace("verified ? 'Use on the selected block' : 'Put on the Floor'", "verified ? 'Use on selected block' : 'Add to demo chain'")
     source = source.replace("Captures and IRs share the Floor’s 128 IR slots.", "Captures and IRs share 128 demo slots.")
+    return _with_demo_script(source, _OFFLINE_STYLE, _OFFLINE_SCRIPT)
+
+
+def _with_demo_script(source: str, style: str, script: str) -> str:
     marker = "<script>\n'use strict';"
     if source.count(marker) != 1:
         raise ValueError("Could not find the Workbench script insertion point.")
     source = source.replace("</head>", style + "</head>", 1)
-    return source.replace(marker, "<script>\n" + bridge + "\n'use strict';", 1)
+    return source.replace(marker, "<script>\n" + script + "\n'use strict';", 1)
+
+
+def offline_focus_page(source: str) -> str:
+    """La vue Focus dans un navigateur : la page de Focus Mode elle-même (focus_view.html), avec l'hôte de la démo.
+    C'est la même session de démo que le Workbench : le preset, le bloc choisi et l'historique undo."""
+    return _with_demo_script(source, _OFFLINE_STYLE, _OFFLINE_SCRIPT)
 
 
 class DemoServer(ThreadingHTTPServer):
@@ -1786,6 +1810,9 @@ class DemoHandler(BaseHTTPRequestHandler):
         if path in ("/", "/workbench.html"):
             source = (ROOT / "workbench.html").read_text(encoding="utf-8")
             self._send(200, offline_page(source).encode("utf-8"), "text/html; charset=utf-8")
+        elif path in ("/focus", "/focus_view.html"):
+            source = (ROOT / "focus_view.html").read_text(encoding="utf-8")
+            self._send(200, offline_focus_page(source).encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/api/boot":
             self._json(200, self.server.session.boot_messages())
         elif path == "/api/preset":
