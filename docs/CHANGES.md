@@ -27,8 +27,8 @@
 - `frontend/src/main.js`, `frontend/src/menu.js` — the app starts the backend with `--live`, and **File → Reload From
   Helix Floor** posts the live session's `reload`.
 - `backend/src/build-windows.py` — packs the three new modules.
-- `backend/src/workbench.html` — a block's status line ends with its Mono / Stereo version: `Reverb · on · Stereo`
-  (by the `@stereo` switch when the model has both versions; a stereo-only model is Stereo, the rest Mono; the ends,
+- `backend/src/workbench.html` — a block's status line ends with its mono / stereo version: `Reverb · on · stereo`
+  (by the `@stereo` switch when the model has both versions; a stereo-only model is stereo, the rest mono; the ends,
   the split and the mixer have no version). Also the live `preset` ask now takes the presets list's number and the
   top bar's `previous` / `next` arrows as well as `{setlist, number}`.
 

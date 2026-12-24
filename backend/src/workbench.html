@@ -1167,16 +1167,16 @@ const declaredCost = block => !!(catalog && catalog.nam.includes(block.model));
 const stereoBlock = block => block.stereo === true;
 // Whether a model has that switch: HX Edit's picker's Stereo folder gives its stereo version, its Mono folder's mono one
 const stereoSwitch = symbol => !!(catalog && catalog.models && (catalog.models[symbol] || {}).stereo);
-// The words for a block's own version, shown in its status line: a model with the @stereo switch is Mono or Stereo
-// by that switch; a stereo-only model (HX Edit gives it load_stereo and no switch) is always Stereo; the rest Mono.
+// The words for a block's own version, shown in its status line: a model with the @stereo switch is mono or stereo
+// by that switch; a stereo-only model (HX Edit gives it load_stereo and no switch) is always stereo; the rest mono.
 // The ends, the split and the mixer are not chain blocks and have no version of their own.
 const stereoWord = block => {
   if (!isChain(block)) return '';
   const symbol = block.model || '';
-  if (stereoSwitch(symbol)) return stereoBlock(block) ? 'Stereo' : 'Mono';
-  return Number.isFinite(Number(((catalog && catalog.loadsStereo) || {})[symbol])) ? 'Stereo' : 'Mono';
+  if (stereoSwitch(symbol)) return stereoBlock(block) ? 'stereo' : 'mono';
+  return Number.isFinite(Number(((catalog && catalog.loadsStereo) || {})[symbol])) ? 'stereo' : 'mono';
 };
-// The block's status line: its kind (a capture's name when it holds one), whether it is on, and its Mono / Stereo.
+// The block's status line: its kind (a capture's name when it holds one), whether it is on, and its mono / stereo.
 function blockStatus(block) {
   const m = model(block), taken = capture(block);
   return [taken ? m.name : kindOf(block), m.bypass ? (block.enabled ? 'on' : 'bypassed') : '', stereoWord(block)]

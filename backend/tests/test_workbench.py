@@ -1738,9 +1738,9 @@ class BlockStatusTests(unittest.TestCase):
             "blockStatus({id:'block0', model:'SW', stereo:false, enabled:true}),"
             "blockStatus({id:'block0', model:'SW', stereo:true, enabled:false}),"
             "]")
-        self.assertEqual(got, ['Stereo', 'Mono', 'Mono', 'Stereo', 'Mono', '',
-                              'Reverb \u00b7 on \u00b7 Stereo', 'Reverb \u00b7 on \u00b7 Mono',
-                              'Reverb \u00b7 bypassed \u00b7 Stereo'])
+        self.assertEqual(got, ['stereo', 'mono', 'mono', 'stereo', 'mono', '',
+                              'Reverb \u00b7 on \u00b7 stereo', 'Reverb \u00b7 on \u00b7 mono',
+                              'Reverb \u00b7 bypassed \u00b7 stereo'])
         # both places that show a block's status line use the same words (the edit panel and the picker card)
         self.assertIn("line.append(el('span', 'led' + (block.enabled ? '' : ' off')), el('span', '', blockStatus(block)));", page)
         self.assertIn("name.append(el('span', '', title(block)), el('small', '', blockStatus(block)));", page)
