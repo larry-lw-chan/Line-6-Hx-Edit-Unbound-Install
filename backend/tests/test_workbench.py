@@ -502,8 +502,8 @@ class PresetTests(unittest.TestCase):
         # (a preview playing is ended first: the load follows the Save, inside savePreset's `then`; Batch 3, 13:09)
         self.assertLess(guard.index('savePreset(() => {'), guard.index("setTimeout(() => { if (presetWord() === from) ask('preset', target); }, SAVE_WAIT_MS);"))
         self.assertIn('const SAVE_WAIT_MS = 2000;', page)
-        self.assertEqual(page.count("ask('save')"), 1)                                    # only saveNow asks it (savePreset's gate)
-        self.assertIn("$('save').onclick = savePreset;", page)
+        self.assertEqual(page.count("ask('save'"), 1)                                     # only saveNow asks it (savePreset's gate)
+        self.assertIn("$('save').onclick = confirmSavePreset;", page)
         self.assertIn("$('edited').hidden = !changedHere();", page)                     # (Batch 3: or a pending name)
 
         # a preset starts unchanged from where HX Edit's undo position stands when it is loaded; a Save moves the mark

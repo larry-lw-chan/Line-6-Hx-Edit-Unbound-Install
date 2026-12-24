@@ -30,6 +30,7 @@ NOTIFY = {'local': 0x1002, 'remote': 0x03F0, 'svc': 4}
 K_SEQ, K_CMD, K_PARAMS, K_STATUS, K_RESULT, K_ERR = 0x66, 0x64, 0x65, 0x67, 0x68, 0x6F
 K_SETLIST, K_PRESET, K_NAME, K_PBLOB = 0x6B, 0x6C, 0x6D, 0x6E
 CMD_LOAD_PRESET, CMD_SET_EDITBUF, CMD_GET_EDITBUF, CMD_GET_CURRENT = 0x14, 0x15, 0x16, 0x17
+CMD_SAVE_PRESET = 0x47        # HX Edit's File > Save Preset: stores the edit buffer in the preset's slot (flash)
 CMD_LIB_PRESET_LIST = 0x01
 INFO_COMMAND = 0x4F          # HX Unbound Floor's identify query (hx-unbound-floor #18): its NAM blocks and costs
 
@@ -555,6 +556,16 @@ class Editor:
         reply = self.editor.request(CMD_SET_EDITBUF, {K_PBLOB: blob}, timeout=max(self.timeout, 10))
         if reply is not PENDING and reply is not None:
             self.trace('floor usb: edit buffer write answered %r' % (reply,))
+        self._settle(settle)
+
+    def save_preset(self, setlist: int = 0, preset: int = 0, name: str = '', settle: float = 0.75) -> None:
+        """Store the edit buffer in a preset slot (command 0x47, HX Edit's File > Save Preset): a flash write.
+        The name is the unit's own text with its trailing NUL, as HX Edit sends it. The unit replies at once and
+        commits a moment later: wait (settle) before the next flash write."""
+        reply = self.editor.request(CMD_SAVE_PRESET, {K_SETLIST: setlist, K_PRESET: preset,
+                                                        K_NAME: (name or '') + '\0'})
+        if reply is not PENDING and reply is not None:
+            self.trace('floor usb: save preset answered %r' % (reply,))
         self._settle(settle)
 
     def load_preset(self, preset: int, setlist: int = 0, settle: float = 0.6) -> dict:

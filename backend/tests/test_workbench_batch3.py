@@ -146,7 +146,7 @@ class PresetRenameTests(unittest.TestCase):
         source = page()
         save = source[source.index('function saveNow() {'):source.index('const SAVE_WAIT_MS = 2000;')]
 
-        self.assertLess(save.index("ask('save');"), save.index("ask('rename', {what: 'preset', setlist: ask_.setlist, number: ask_.number, name: ask_.name})"))
+        self.assertLess(save.index("ask('save', {confirm: true});"), save.index("ask('rename', {what: 'preset', setlist: ask_.setlist, number: ask_.number, name: ask_.name})"))
         self.assertIn('if (presetWord() === ask_.key && renameAsked === ask_)', save)
         self.assertIn('}, SAVE_WAIT_MS);', save)
         # a pending name is an unsaved change: the dot, and the prompt before leaving; leaving drops it
@@ -163,7 +163,7 @@ class PresetRenameTests(unittest.TestCase):
         self.assertIn("pendingHere().name + ' (not saved)' : names[index];", source)
         self.assertEqual(source.count('pendingRow('), 3)                  # the top bar's list, the drawer, the grid
         # Ctrl+S in the pane is the Workbench's own Save
-        self.assertIn("String(e.key).toLowerCase() === 's' && visible && !naming && !leaving) { e.preventDefault(); savePreset(); return; }", source)
+        self.assertIn("String(e.key).toLowerCase() === 's' && visible && !naming && !leaving) { e.preventDefault(); confirmSavePreset(); return; }", source)
         script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("value.action === 'presetRename' && Number.isInteger(value.setlist)", script)
         self.assertIn('setlists.renamePreset(command.setlist, command.number, command.name);', script)
@@ -703,7 +703,7 @@ class SaveDuringPreviewTests(unittest.TestCase):
           state.undoAt = 3; now = 3250; holdSave();                   // now
           holdSave();
         ''')
-        self.assertEqual(result['asked'], [['levels', {'do': 'end'}], ['save', None]])
+        self.assertEqual(result['asked'], [['levels', {'do': 'end'}], ['save', {'confirm': True}]])
         self.assertEqual(result['followed'], 1)                       # "Save, then load": the load only after the Save
         self.assertEqual(result['savedMark'], {'key': '3:32', 'at': 3})
         self.assertEqual(result['notes'], [])
@@ -726,13 +726,13 @@ class SaveDuringPreviewTests(unittest.TestCase):
           savePreset();
           toneTray = {trial: 9, tray: [{state: 'ready', trial: null}]}; state.previewing = false; now = 1500; holdSave();
         ''')
-        self.assertEqual(result['asked'], [['tray', {'do': 'end', 'trial': 9}], ['save', None]])
+        self.assertEqual(result['asked'], [['tray', {'do': 'end', 'trial': 9}], ['save', {'confirm': True}]])
 
     def test_no_preview_saves_at_once_and_an_unknown_one_is_not_saved(self):
         result = self.run_page('''
           floorStatus = null; state.previewing = false; savePreset(() => followed++);
         ''')
-        self.assertEqual(result['asked'], [['save', None]])
+        self.assertEqual(result['asked'], [['save', {'confirm': True}]])
         self.assertEqual(result['followed'], 1)
         result = self.run_page('''
           floorStatus = null; savePreset(() => followed++);
@@ -743,10 +743,15 @@ class SaveDuringPreviewTests(unittest.TestCase):
 
     def test_every_save_of_the_page_goes_through_the_gate(self):
         source = page()
-        self.assertEqual(source.count("ask('save')"), 1)              # only saveNow asks HX Edit's Save
-        self.assertIn("$('save').onclick = savePreset;", source)
-        self.assertIn("e.preventDefault(); savePreset(); return; }", source)          # Ctrl+S in the pane
-        self.assertIn('save.onclick = savePreset;', source)
+        self.assertEqual(source.count("ask('save'"), 1)               # only saveNow asks HX Edit's Save
+        self.assertIn("ask('save', {confirm: true});", source)
+        self.assertIn("$('save').onclick = confirmSavePreset;", source)
+        self.assertIn("e.preventDefault(); confirmSavePreset(); return; }", source)   # Ctrl+S in the pane
+        self.assertIn('save.onclick = confirmSavePreset;', source)
+        # the confirmation (not saveNow) guards the flash write: nothing is saved unless its yes is clicked
+        self.assertIn('function confirmSavePreset() {', source)
+        self.assertIn("confirmBox('Save “' + String(preset.name || 'this preset') + '” to the Floor?", source)
+        self.assertIn('if (ok && presetWord() === key) savePreset();', source)
         guard = source[source.index('function loadPreset(target) {'):source.index('function openMenu() {')]
         self.assertIn('savePreset(() => {', guard)                    # "Save, then load": the load follows the Save
         self.assertNotIn('savePreset();', guard)
@@ -756,6 +761,27 @@ class SaveDuringPreviewTests(unittest.TestCase):
         self.assertIn('state.previewing = toneView.previewing ? toneView.previewing() : null;', script)
         tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn('previewing: () => !!active && !!(active.transfer || active.pendingTransfer),', tone)
+
+    def test_the_save_confirmation_only_saves_when_its_yes_is_clicked(self):
+        source = page()
+        piece = source[source.index('let saveConfirming = false;'):source.index('function savePreset(then) {')]
+        stubs = '''
+          let said = '', yesLabel = '', answer = false, saved = 0, saveHeld = null;
+          const state = {preset: {setlist: 3, number: 32, name: 'Test Preset'}};
+          const presetWord = () => '3:32';
+          const savePreset = () => { saved++; };
+          const confirmBox = (words, ok) => { said = words; yesLabel = ok; return {then: fn => { fn(answer); }}; };
+        '''
+        result = run_js_source(stubs + piece, "(() => {"
+            "answer = false; confirmSavePreset(); const none = saved;"
+            "answer = true; confirmSavePreset(); const one = saved;"
+            "return {none, one, said, yesLabel, confirming: saveConfirming};"
+            "})()")
+        self.assertEqual((result['none'], result['one']), (0, 1))
+        self.assertIn('stored copy (flash)', result['said'])
+        self.assertIn('Test Preset', result['said'])
+        self.assertEqual(result['yesLabel'], 'Save to Floor')
+        self.assertIs(result['confirming'], False)
 
 
 

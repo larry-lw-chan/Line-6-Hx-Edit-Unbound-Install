@@ -122,7 +122,7 @@ class FakeEditor:
         self.name, self.number, self.setlist, self.modified = name, 0, 0, False
         self.presets = presets if presets is not None else ['Test Preset', 'Second Preset']
         self.link = type('Link', (), {'product': product})()
-        self.writes, self.loads, self.closed = [], [], False
+        self.writes, self.loads, self.saves, self.closed = [], [], [], False
 
     def info(self):
         return {'fmt': 1, 'blocks': [[380, 3250], [768, 750]], 'feat': [], 'ver': 1}
@@ -136,6 +136,10 @@ class FakeEditor:
     def set_edit_buffer(self, blob, settle=0.0):
         self.writes.append(blob)
         self.blob, self.modified = blob, True
+
+    def save_preset(self, setlist, preset, name, settle=0.0):
+        self.saves.append((setlist, preset, name))
+        self.modified = False
 
     def load_preset(self, number, setlist=0, settle=0.0):
         self.loads.append((setlist, number))
@@ -527,10 +531,40 @@ def test_a_snapshot_is_renamed_in_the_blob(live):
 
 
 def test_the_things_the_live_session_does_not_do_yet_say_so(live):
-    for request in ({'name': 'save'}, {'name': 'capture'}, {'name': 'ir'}, {'name': 'assign'}):
+    for request in ({'name': 'capture'}, {'name': 'ir'}, {'name': 'assign'}):
         answer = live.handle(request)
         assert answer[0]['type'] == 'notice' and 'live session yet' in answer[0]['text']
     assert live.editor.writes == []
+
+
+def test_saving_needs_the_pages_confirmation(live):
+    for value in (None, {}, {'confirm': False}, 'yes'):
+        answer = live.handle({'name': 'save', 'value': value})
+        assert answer[0]['type'] == 'notice' and 'confirmation' in answer[0]['text']
+    assert live.editor.saves == [] and live.editor.writes == []
+
+
+def test_a_confirmed_save_stores_the_preset_on_the_unit(live):
+    live.handle({'name': 'set', 'value': {'dsp': 0, 'id': 'block0', 'key': 'Drive', 'value': 0.62}})
+    assert live.current_preset['modified'] is True
+    messages = live.handle({'name': 'save', 'value': {'confirm': True}})
+    assert messages[0]['type'] == 'state'
+    assert live.editor.saves == [(0, 0, 'Test Preset')]
+    assert live.current_preset['modified'] is False
+    assert live.device_status()['modified'] is False
+    assert live.editor.blob == live.blob            # (the edit buffer was not rewritten: the save stored it)
+
+
+def test_a_refused_save_says_so_and_leaves_the_edit_unsaved(live):
+    live.handle({'name': 'set', 'value': {'dsp': 0, 'id': 'block0', 'key': 'Drive', 'value': 0.62}})
+
+    def refuse(*args, **options):
+        raise floor_live.floor_usb.FloorUsbError('command 0x47 refused')
+
+    live.editor.save_preset = refuse
+    answer = live.handle({'name': 'save', 'value': {'confirm': True}})
+    assert answer[0]['type'] == 'notice' and 'did not save' in answer[0]['text']
+    assert live.current_preset['modified'] is True
 
 
 def test_the_live_session_does_not_seed_the_demos_captures_or_ir_slots(live):

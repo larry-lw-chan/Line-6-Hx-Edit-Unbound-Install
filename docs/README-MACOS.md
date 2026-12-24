@@ -38,16 +38,18 @@ in CI (`.github/workflows/build-macos.yml`).
   runs the app keeps its offline demo preset and the banner at the top says why. With HX Edit closed, the app opens
   the unit itself and the Workbench edits **the preset that is on the Floor**: the banner names the unit and the preset
   (`LIVE · Helix Floor · setlist 1 preset 1 · US Double Nrm`), the chain, the block names and every knob value come
-  from the unit's edit buffer, and a change goes straight to the Floor's sound (the edit buffer, never its stored
-  presets). What the live session does today: parameter values, bypass, Mono/Stereo versions, a block's model (amps,
+  from the unit's edit buffer, and a change goes straight to the Floor's sound (the edit buffer; its stored presets
+  change only when you Save them). What the live session does today: parameter values, bypass, Mono/Stereo versions,
+  a block's model (amps,
   preamps, delays, reverbs), adding a block to an empty place, removing and moving a block, the tempo, snapshots
   (recall, a snapshot's own values and bypass, its name), the routing ends (each path's input and output, the split's
   type, the split's and the mixer's place, lane B's own input or output), loading a stored preset, undo and redo, and
   **File &rarr; Reload From Helix Floor** to take the unit's preset again. The banner's 5-second `/api/live` poll also
-  takes the unit's state again when a preset is switched or a knob turned on the Floor itself. Still offline-only
-  (they answer with a notice): saving to the unit, captures and IR slots (the live Workbench lists none — the unit's
-  IR store is not read yet). Nothing is written to the Floor's stored presets, and HX Edit and the app cannot use the
-  USB link at the same time.
+  takes the unit's state again when a preset is switched or a knob turned on the Floor itself. **Saving** writes the
+  edit buffer to the preset's stored slot on the Floor (the Save button or Ctrl+S, after a confirmation — that is a
+  flash write, and Undo does not take it back). Still offline-only (they answer with a notice): captures and IR slots
+  (the live Workbench lists none — the unit's IR store is not read yet). Apart from an explicit Save, nothing is
+  written to the Floor's stored presets, and HX Edit and the app cannot use the USB link at the same time.
 * **File &rarr; Live HX Edit NAM…** (Apple Silicon, `arm64`, only): starts `backend/src/start-hx-edit-nam-macos.py`
   with the app's bundled runtime — a private copy of HX Edit 3.82 with Frida Gadget and the TONE3000 pane
   (`tone_card.html` / `tone_side.html`), exactly what the old `start-macos.sh --hx-edit` did. It needs the pieces

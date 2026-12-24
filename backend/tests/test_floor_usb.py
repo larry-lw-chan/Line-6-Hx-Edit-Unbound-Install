@@ -171,6 +171,17 @@ def test_the_stored_presets_names_are_read():
         assert editor.preset_names(0) == ['US Double Nrm', 'Brit J-45']
 
 
+def test_save_preset_sends_the_save_command_and_waits_for_the_flash_commit():
+    unit = FakeUnit()
+    with usb.Editor(link=unit, trace=lambda *_: None) as editor:
+        waits = []
+        editor._settle = waits.append
+        editor.save_preset(2, 5, 'My Preset')
+    saved = [params for command, params in unit.commands if command == usb.CMD_SAVE_PRESET]
+    assert saved == [{usb.K_SETLIST: 2, usb.K_PRESET: 5, usb.K_NAME: b'My Preset\0'}]
+    assert waits == [0.75]
+
+
 def test_a_notification_on_the_notify_port_does_not_lose_the_editors_reply():
     """The unit sends notifications while the editor waits: they belong to the notify stream, and the editor's own
     reply still arrives (the two streams share the link, and unread notifications pile up in the unit)."""

@@ -2980,6 +2980,19 @@ const changedHere = () => unsaved() || !!pendingHere();          // (a pending n
 // once it has been asked for.)
 let saveHeld = null;
 const previewOn = () => workbenchPreviewOn(state, floorStatus, toneTray);
+let saveConfirming = false;
+// Saving writes the preset to the Floor's stored copy (flash): the Save button, Ctrl+S and the Presets view's Save
+// ask here first. "Save, then load" already asks its own question (loadPreset) and goes to savePreset directly.
+function confirmSavePreset() {
+  if (saveConfirming || saveHeld || !state || !state.preset) return;
+  const key = presetWord(), preset = state.preset;
+  saveConfirming = true;
+  confirmBox('Save “' + String(preset.name || 'this preset') + '” to the Floor? This writes the preset to the Floor’s stored copy (flash): your edits become the preset’s saved version. Undo in the Workbench does not take a save back.', 'Save to Floor')
+    .then(ok => {
+      saveConfirming = false;
+      if (ok && presetWord() === key) savePreset();
+    });
+}
 function savePreset(then) {
   then = typeof then === 'function' ? then : null;            // (a button's onclick passes its event)
   if (saveHeld || !state || !state.preset) return;
@@ -3018,7 +3031,7 @@ function holdSave() {
 setInterval(holdSave, 250);
 function saveNow() {
   if (state && state.preset && typeof state.undoAt === 'number') savedMark = {key: presetWord(), at: state.undoAt};
-  ask('save');
+  ask('save', {confirm: true});
   // A pending name: HX Edit's Save first, then the stored copy renamed (asked before anything a "Save, then load" asks
   // next: its timer is set after this one), and only while that preset is still the loaded one.
   const pending = pendingHere();
@@ -3930,7 +3943,7 @@ function drawPresetGrid() {
     (state.snapshots || []).forEach((name, i) => { const s = el('span', i === state.snapshot ? 'on' : ''); s.append(el('b', 'num', String(i + 1)), el('span', '', name || 'Snapshot ' + (i + 1))); list.append(s); });
     if ((state.snapshots || []).length) { snaps.append(el('h5', '', 'Snapshots'), list); side.append(snaps); }
     const acts = el('div', 'acts'), save = el('button', 'btn pri wide'), star = el('button', 'btn');
-    save.innerHTML = $('save').innerHTML; save.append('Save'); save.title = $('save').title; save.onclick = savePreset;
+    save.innerHTML = $('save').innerHTML; save.append('Save'); save.title = $('save').title; save.onclick = confirmSavePreset;
     const pinned = isPinned(preset.number);
     star.innerHTML = STAR; star.append(pinned ? 'Unpin' : 'Pin'); star.title = pinned ? 'Take it off the top of the preset lists' : 'Keep it at the top of the preset lists';
     star.onclick = () => pin(preset.number, !pinned);
@@ -5517,7 +5530,7 @@ document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="
 $('undo').onclick = () => askUndo('undo');
 $('fwnoteOk').onclick = () => { fwDismissed = String(options.firmwareNotice || ''); drawFirmwareNote(); };
 $('redo').onclick = () => askUndo('redo');
-$('save').onclick = savePreset;
+$('save').onclick = confirmSavePreset;
 $('toFocus').onclick = () => ask('menu', 'focus');
 // Tuner: pitch of an audio input the PC offers (the Helix's USB input when it is listed), shown as note and cents.
 // The Floor's USB input has several channels: the loudest one is the one tuned.
@@ -5647,7 +5660,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Enter' && visible && lined && !naming && !e.target.closest('input, textarea, select')) { e.preventDefault(); replaceLined(); return; }
   // Ctrl+S in the pane: the Workbench's own Save (HX Edit's Save, then a pending preset name; the pane's browser keys are
   // off, so nothing else takes it). HX Edit's own Ctrl+S and File > Save Preset do not rename a pending name.
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 's' && visible && !naming && !leaving) { e.preventDefault(); savePreset(); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 's' && visible && !naming && !leaving) { e.preventDefault(); confirmSavePreset(); return; }
   if (e.key !== 'Escape' || !visible) return;
   if (!$('presetList').hidden) closePresets(); else if (!$('menu').hidden) closeMenu(); else if (picking && !view.full) closePicker();
   else if (view.full || view.half) setView('escape');

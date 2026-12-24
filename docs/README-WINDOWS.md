@@ -40,10 +40,12 @@ The same build runs in CI (`.github/workflows/build-windows.yml`).
   runs the app keeps its offline demo preset and the banner at the top says why. With HX Edit closed, the app opens
   the unit itself and the Workbench edits **the preset that is on the Floor**: the banner names the unit and the
   preset (`LIVE · Helix Floor · setlist 1 preset 1 · US Double Nrm`), the chain, the block names and every knob value
-  come from the unit's edit buffer, and a change goes straight to the Floor's sound (the edit buffer, never its stored
-  presets). The live session does parameter values, bypass, Mono/Stereo versions, a block's model, add/remove/move,
-  tempo, snapshots, the routing ends, preset loading, undo/redo and **File → Reload From Helix Floor**. With HX Edit
-  running or no Helix on USB the banner says why. It uses the bundled `pyusb` and the `libusb-package` DLL.
+  come from the unit's edit buffer, and a change goes straight to the Floor's sound (the edit buffer; its stored presets
+  change only when you Save them). The live session does parameter values, bypass, Mono/Stereo versions, a block's
+  model, add/remove/move, tempo, snapshots, the routing ends, preset loading, undo/redo, **File → Reload From Helix
+  Floor**, and **Save** (the Save button or Ctrl+S, after a confirmation: a flash write to the preset's stored slot;
+  Undo does not take it back). With HX Edit running or no Helix on USB the banner says why. It uses the bundled
+  `pyusb` and the `libusb-package` DLL.
 * **Workbench → TONE3000 Publishable Key…** saves the key to
   `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key` (the file `tone_preview.py` reads) or removes it. Only
   `t3k_pub_…` keys are accepted, and a saved key is never shown again.

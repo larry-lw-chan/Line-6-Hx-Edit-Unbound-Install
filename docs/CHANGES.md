@@ -1,3 +1,17 @@
+# Modifications — save the live preset
+
+- `backend/src/floor_usb.py` — `Editor.save_preset(setlist, preset, name)`: the `0x47` SAVE_PRESET request
+  `{107: setlist, 108: preset, 109: name + NUL}` on the editor service, then the ~750 ms settle a flash write needs
+  (the unit replies at once and commits a moment later).
+- `backend/src/floor_live.py` — `save` now calls it and clears `modified`: the edit buffer is written to the loaded
+  preset's stored slot. It only runs with the page's confirmation flag (`{confirm: true}`); nothing is sent without it.
+- `backend/src/workbench.html` — the Save button, the Presets view's Save and Ctrl+S go through `confirmSavePreset`:
+  a confirmation saying the write goes to the Floor's stored copy (flash) and Undo does not take it back. "Save, then
+  load" already asks its own question. `ask('save', {confirm: true})` is the one save ask.
+- tests: the 0x47 request + settle (fake USB unit), unconfirmed save sends nothing, a confirmed save stores the
+  slot/name and clears modified, a refused save leaves the edits unsaved, and the page confirmation (Cancel = no
+  save, Save to Floor = one save).
+
 # Modifications — Windows runs the Electron app
 
 - `frontend/scripts/bundle-backend.py` — the Windows build: uv's Windows Python (python.exe, python313.dll, DLLs/, Lib/)

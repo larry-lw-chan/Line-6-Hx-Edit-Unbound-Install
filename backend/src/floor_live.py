@@ -353,7 +353,7 @@ class LiveSession(workbench_demo.DemoSession):
     # ---- the state's own helpers ---------------------------------------------------------------------------
 
     def _seed_library(self):
-        """The live session has no demo captures: the unit's IR store is not read yet (see TODO.md)."""
+        """The live session has no demo captures: the unit's IR store is not read yet."""
         return {}
 
     def _library_view(self):
@@ -1003,6 +1003,22 @@ class LiveSession(workbench_demo.DemoSession):
         self.adopt(self.editor.edit_buffer())
         return self._messages()
 
+    def _live_save(self, value):
+        """Save the edit buffer into its stored slot on the Floor (HX Edit's File > Save Preset): a flash write. The
+        page asks it only after the user has confirmed ({'confirm': true}); without that flag nothing is sent."""
+        if not isinstance(value, dict) or value.get('confirm') is not True:
+            return self._notice('Saving to the unit needs the page’s confirmation.')
+        preset = self.state.get('preset') or {}
+        setlist = self.current_preset.get('setlist', preset.get('setlist', 0))
+        number = self.current_preset.get('preset', preset.get('number', 0))
+        name = self.current_preset.get('name') or preset.get('name') or ''
+        try:
+            self.editor.save_preset(setlist, number, name)
+        except floor_usb.FloorUsbError as error:
+            return self._notice(f'The unit did not save the preset: {error}')
+        self.current_preset['modified'] = False
+        return self._messages()
+
     def _history_step(self, undo):
         source, target = (self._undo_blobs, self._redo_blobs) if undo else (self._redo_blobs, self._undo_blobs)
         if not source:
@@ -1074,7 +1090,7 @@ class LiveSession(workbench_demo.DemoSession):
             self._redo_blobs.clear()
             return self.reload()
         if name == 'save':
-            return self._notice('Saving to the unit is not available in the live session yet.')
+            return self._live_save(value)
         if name == 'library':
             return self._notice('The live Workbench does not read the unit’s NAM captures or IR slots yet.')
         if name in ('capture', 'ir', 'assign'):
