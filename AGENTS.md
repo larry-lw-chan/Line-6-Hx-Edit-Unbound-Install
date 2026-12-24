@@ -66,7 +66,7 @@ Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` (all of `r
 ones, which only the Floor features need).
 
 ```bash
-# one suite, no module-name clashes (pyproject.toml pins testpaths): ~390 passed, 23 skipped on this Mac
+# one suite, no module-name clashes (pyproject.toml pins testpaths): 391 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
 cd frontend && npm test                    # node --test: 40 pass
 node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
@@ -75,11 +75,12 @@ HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/pytho
     backend/tests/test_floor_capture_set_contract.py -q                    # the Floor-tool contract: needs HX Edit's res
 ```
 
-The suite is green on this Mac (389 passed, 23 skipped at this checkout).
+The suite is green on this Mac (391 passed, 23 skipped at this checkout).
 
 Building: `bash frontend/scripts/build-macos.sh` (dmg + zip) and `python frontend/scripts/build-windows.py` (NSIS
 installer, run on Windows) both bundle the Python runtime, and are what `.github/workflows/build-macos.yml` and
-`.github/workflows/build-windows.yml` run. `bundle-backend.py` copies `backend/src`, `frontend/ui`, the converter and
+`.github/workflows/build-windows.yml` run (both reusable). `.github/workflows/release.yml` runs on a `v*` tag: it calls
+both build workflows and publishes the installers on the GitHub Release. `bundle-backend.py` copies `backend/src`, `frontend/ui`, the converter and
 a uv Python runtime (macOS: bin/python3.13; Windows: python.exe + the libusb-package DLL), and
 installs the runtime packages (Windows: msgpack, Pillow, pyusb, libusb-package). Rebuilding the Electron bundle starts by deleting managed files in `frontend/vendor/backend`
 (`clean()` in `bundle-backend.py`), so `--skip-runtime` wipes a runtime earlier runs bundled.

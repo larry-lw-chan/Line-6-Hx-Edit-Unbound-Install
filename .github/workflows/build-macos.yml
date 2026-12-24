@@ -7,9 +7,7 @@ on:
         description: App version
         required: true
         default: "1.1.0"
-  push:
-    tags:
-      - "v*"
+  workflow_call:
 
 jobs:
   build-macos-desktop:

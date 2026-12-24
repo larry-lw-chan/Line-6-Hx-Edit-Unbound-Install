@@ -87,6 +87,10 @@ cd ../backend && python3 -m pytest tests    # the backend's own tests, embedded 
 The smoke test starts `workbench_demo.py --electron` and speaks to it over HTTP; it is skipped when this machine has no
 Python with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
+Pushing a `v*` tag (for example `v1.2.0`) runs `.github/workflows/release.yml`, which calls the macOS and Windows
+build workflows and publishes their `.dmg`/`.zip` and `.exe`/`.blockmap` on the GitHub Release. The two build
+workflows can still be run by hand from the Actions tab.
+
 ## Build the self-contained macOS app
 
 ```bash

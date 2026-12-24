@@ -1,0 +1,44 @@
+name: Release tagged app
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# The build jobs only read the repository (workflow files, frontend sources, backend). The final job needs to
+# create/update the GitHub Release and attach the installers to it.
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    uses: ./.github/workflows/build-macos.yml
+
+  build-windows:
+    uses: ./.github/workflows/build-windows.yml
+
+  publish:
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the built installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: hx-edit-unbound-desktop-*
+          merge-multiple: true
+          path: release
+
+      - name: Publish the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: HX Edit Unbound ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.blockmap
