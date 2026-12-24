@@ -2,26 +2,28 @@
 
 HX Edit Unbound: the **Workbench** editor and companions (NAM capture library, TONE3000, Focus Mode, Levels, Tuner)
 built over Line 6's HX Edit 3.82 and a Helix Floor running [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor)
-firmware. Two mirrored install trees (`macos/`, `windows/`) and an Electron desktop app (`electron/`) that wraps the
-macOS tree. Player-facing docs: `README.md`, `macos/README-MACOS.md`, `windows/README.md`, `electron/README.md`.
-The Floor is optional to work on this repo: the in-memory demo and the test suites run without any hardware.
+firmware. One **Electron frontend** (`frontend/`) and one **Python backend** (`backend/`) for Windows and macOS, with the
+platform-specific installers in `packaging/`. Player-facing docs: `README.md`, `frontend/README.md`,
+`packaging/windows/README.md`, `packaging/macos/README-MACOS.md`. The Floor is optional to work here: the in-memory
+demo and the test suite run without any hardware.
 
-## Where code lives
+## Layout
 
 | Path | What it is |
 |---|---|
-| `macos/src`, `windows/src` | the app: Python backend + plain JS/HTML pages, and on Windows the C# pieces (`tone_browser.cs`, `NamLibrary.cs`, `HX-Edit-Unbound-Launcher.cs`). |
-| `windows/tests` | the main pytest suite (1065 pass on this Mac, see below); node probes (`*_probe.cjs`) are called from it, so Node must be on PATH. |
-| `macos/tests` | small: the demo server and the two pages (16 tests). |
-| `electron/` | main/preload/`bridge.js`/`library.js`/`paths.js`/`menu.js`/`live.js`, node tests in `test/`, build scripts in `scripts/`. |
-| `windows/docs`, `macos/docs` | manuals (EN/FR PDF+HTML) and the design notes the READMEs link to. |
+| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `test/` (node tests), `scripts/` (`bundle-backend.py`, `build-macos.sh`). |
+| `backend/src/` | the Python backend: every `.py`/`.pyw` module and the pages they serve (`workbench.html`, `focus_view.html`, their JS, `library_card.html`, `tone_card.html`, `tone_side.html`) plus the pictures they read (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`, `real_names.csv`). |
+| `backend/platform/windows/` | the Windows native pieces only: the C# sources (`NamLibrary.cs`, `focus_view.cs`, `tone_browser.cs`, the two launchers), the committed `NamLibrary.exe` + its `.sha256`, and `prepare-hx-edit.ps1`. |
+| `backend/platform/macos/` | the macOS native pieces only: the ObjC sources (`tone_browser_macos.m`, `macos-launcher.m`) and the Frida scripts injected into HX Edit (`nam_macos.js`, `tone_macos.js`). |
+| `backend/tests/` | the one pytest suite (~1150 tests, pinned by `pytest.ini`) + node probes (`*_probe.cjs`), so Node must be on PATH. `conftest.py` isolates every run from the player's data. |
+| `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`frida`, `msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`) and the NAM training tools. |
+| `packaging/windows/`, `packaging/macos/` | the installers, launchers, installer build scripts, icons and manuals for each system. |
+| `helix-lt-nam/`, `hx-unbound-floor/` | the companion checkouts (NAM converter, Floor tools), shared by both systems. |
 
-**The two `src` trees are one source.** Every shared file is byte-identical in `macos/src` and `windows/src`
-(~700 files today): change both copies in the same edit. Only these differ on purpose: `workbench_demo.py` (macOS copy
-is the English one, with the `embedded` Electron mode; the Windows copy is French and has no `embedded` mode),
-`start-hx-edit-nam-macos.py` / `start-hx-edit-nam.pyw`, `HX-Edit-Unbound-Launcher.cs`, `device_connection_watch.py`,
-`tone_browser.cs` / `tone_browser_macos.m`, `tone_preview.py`, `tone_card.html`, `tone_side.html`. (`windows/src` has a
-few extras of its own, e.g. `NamLibrary.exe`, `abort_probe.js`; nothing there is needed on macOS.)
+**`src/` and `platform/` are siblings.** That is the rule everything relies on: in a checkout the backend root is
+`backend/`; in the installed Windows app it is `{app}/`; in the Electron bundle it is `Contents/Resources/backend`.
+So `ROOT.parent / 'platform' / 'windows'` (where `ROOT = Path(__file__).resolve().parent` inside `src/`) finds the
+native pieces everywhere — keep that shape when you package.
 
 ## How the app fits together
 
@@ -33,39 +35,43 @@ few extras of its own, e.g. `NamLibrary.exe`, `abort_probe.js`; nothing there is
   block edit goes through it rather than posting a raw ask.
 - `workbench.py` / `focus_view.py` are the Python side that reads HX Edit's catalog and talks to the Floor;
   `nam_catalog.py`, `floor_*.py`, `nam_*.py` are the supporting modules.
-- On Windows the host is HX Edit's own WebView2 pane and the C# launcher (`HX-Edit-Unbound-Launcher.cs`,
-  `tone_browser.cs`). On macOS the Live HX Edit NAM session is Frida-based (`start-hx-edit-nam-macos.py`).
 - `workbench_demo.py` serves the whole app over HTTP with an in-memory preset, no Floor and no HX Edit running:
   pages at `/` and `/focus`, JSON API under `/api/` (`/api/boot`, `/api/action`, `/api/preset`). The Electron app runs
-  `workbench_demo.py --electron` and its `src/preload.js` + `src/bridge.js` play the `window.chrome.webview` host.
-- In a checkout the Electron app runs `macos/src` live (`electron/src/paths.js`); `electron/vendor/backend` is
-  gitignored build output from `electron/scripts/bundle-backend.py`, only for the packaged app.
+  `workbench_demo.py --electron` and its `preload.js` + `bridge.js` play the `window.chrome.webview` host.
+- Platform drivers are Python modules in `backend/src` (`sys.platform` / `os.name` decides): `start-hx-edit-nam.pyw`
+  (Windows: Frida into HX Edit, the C# panes, `device_connection_watch.py`, `nam_sidebar.py`, `tone_browser.py`,
+  `focus_view.py`, `dsp_meter.py`, `window_frame.py`), `start-hx-edit-nam-macos.py` (macOS: Frida Gadget into HX Edit,
+  `tone_browser_macos.py`, `prepare_editor_macos.py`, `nam_inventory_macos.py`), and the two packagers `build-windows.py`
+  / `build-macos.py`.
+- In a checkout the Electron app runs `backend/src` live (`frontend/src/paths.js`); `frontend/vendor/backend` is
+  gitignored build output from `frontend/scripts/bundle-backend.py`, only for the packaged app.
 
 ## Verified commands
 
-Python: `.venv/bin/python` has `msgpack`, `pillow`, `pytest` (no `numpy` here, though `requirements-dev.txt` lists it).
+Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` (all of `requirements-dev.txt` except the audio
+ones, which only the Floor features need).
 
 ```bash
-# the suites must run separately: both contain a test_workbench_demo.py, and pytest refuses the duplicate basename
-.venv/bin/python -m pytest macos/tests -q                                  # 16 passed
-.venv/bin/python -m pytest windows/tests -q --tb=no \
-    --ignore=windows/tests/test_nam_level.py --ignore=windows/tests/test_optimize_ab.py   # 1065 passed, 13 failed
-cd electron && npm test                                                     # node --test, 42 pass
-node --check <file.js>                    # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
-.venv/bin/python macos/src/workbench_demo.py --no-browser --port 8765    # / and /focus answer 200; needs no hardware
+# one suite, no module-name clashes (pytest.ini pins testpaths): ~1138 passed, 12 known failures on this Mac (below)
+.venv/bin/python -m pytest -q --tb=no
+cd frontend && npm test                    # node --test: 42 pass
+node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
+.venv/bin/python backend/src/workbench_demo.py --no-browser --port 8765    # / and /focus answer 200; needs no hardware
+HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/python -m pytest \
+    backend/tests/test_floor_capture_set_contract.py -q                    # the Floor-tool contract: needs HX Edit's res
 ```
 
-Those 13 failures on this Mac are pre-existing, not yours: some are Windows-source tests (pinning
-`HX-Edit-Unbound.iss`, `tone_browser.cs` / `tone_side.html`, the Windows launcher `start-hx-edit-nam.pyw`), the rest
-ordinary drift in the Windows suite (`test_nam_modes.py`, `test_device_connection_watch.py`,
-`test_tone_import_pipeline.py`, `test_workbench.py::LevelsTests`, which needs numpy). `test_nam_level.py` and
-`test_optimize_ab.py` do not even import without `numpy`. Compare against that baseline instead of chasing them, and
-say which failures you saw if you report the suite.
+Those 12 failures on this Mac are pre-existing, not yours: Windows-source tests (`test_install.py` pins
+`packaging/windows/HX-Edit-Unbound.iss` and `setup.ps1`, `test_reveal_polish.py` pins `tone_browser.cs` /
+`tone_side.html`, `test_workbench_floor_send.py` pins the Windows launcher `start-hx-edit-nam.pyw`) and older drift
+(`test_device_connection_watch.py`, `test_nam_modes.py`, `test_tone_import_pipeline.py`). Compare against that
+baseline instead of chasing them, and say which failures you saw if you report the suite.
 
-Building: `bash electron/scripts/build-macos.sh` (dmg + zip, bundles the Python runtime) is what
-`.github/workflows/build-macos.yml` runs; `windows/build-inno.ps1` builds the Windows installer; CI also runs
-`npm test` in `electron/`. Rebuilding the backend bundle starts by deleting managed files in
-`electron/vendor/backend` (`clean()` in `bundle-backend.py`), so `--skip-runtime` wipes a runtime earlier runs bundled.
+Building: `bash frontend/scripts/build-macos.sh` (dmg + zip, bundles the Python runtime) is what
+`.github/workflows/build-macos.yml` runs; `packaging/macos/build-macos-dmg.sh <ver>` builds the .pkg/.dmg and
+`packaging/windows/build-inno.ps1` the Windows installer. Rebuilding the Electron bundle starts by deleting managed
+files in `frontend/vendor/backend` (`clean()` in `bundle-backend.py`), so `--skip-runtime` wipes a runtime earlier runs
+bundled.
 
 This Mac has real HX Edit 3.82 data at `/Applications/Line6/HX Edit.app/Contents/Resources`
 (`HelixModelDefs.bin`, `HX_ModelCatalog.bin`, `HelixControls.json`) for checks against the real catalog. Those msgpack
@@ -73,31 +79,34 @@ files use NUL-terminated keys: `focus_view._clean()` strips the trailing `\0`, `
 
 ## Contracts that bite
 
-- **Most tests are source-text guards.** `windows/tests/test_workbench*.py`, `test_focus_view.py`,
+- **Most tests are source-text guards.** `backend/tests/test_workbench*.py`, `test_focus_view.py`,
   `test_target_binding.py`, `test_reveal_polish.py` and friends assert exact snippets inside `workbench.html`,
-  `focus_view.js`, `*.cs`, `*.ps1`. Editing those files means updating the matching assertions in the same change.
-  They are the specification of the page/CLI wiring, so read them before rewriting a block they cover.
-- **Tests never touch the player's data.** Both `conftest.py` point `LOCALAPPDATA` at a temp dir and clear
+  `focus_view.js`, the C# sources, the PowerShell scripts. Editing those files means updating the matching assertions
+  in the same change. They are the specification of the page/CLI wiring, so read them before rewriting a block they cover.
+- **Tests never touch the player's data.** `backend/tests/conftest.py` points `LOCALAPPDATA` at a temp dir and clears
   `HX_EDIT_NAM_*` before importing the app modules (they compute their paths at import time). Keep new tests inside
   that isolation; nothing may read or write the real `~/Library/Application Support/HX Edit NAM` or `%LOCALAPPDATA%`.
+- **Assets stay next to the Python that reads them.** `ROOT`-relative folders inside `backend/src` are looked up with
+  `Path(__file__)`, so moving a module out of `src/` means fixing its asset lookups too. Native sources live in
+  `platform/`; everything else stays in `src/`.
 - **No firmware, installers, keys or art in commits.** `*.dmg`, `*.pkg`, `*Setup*.zip`, `HX-Edit-Unbound-Setup*.exe`,
-  `**/art/`, `**/settings.json`, `**/tone3000-publishable-key`, `electron/node_modules/`, `electron/vendor/` are
+  `**/art/`, `**/settings.json`, `**/tone3000-publishable-key`, `frontend/node_modules/`, `frontend/vendor/` are
   gitignored (see `.gitignore`); big installers go to GitHub Releases.
 - `.gitattributes` keeps LF on `*.sh`/`*.command`/`*.yml` and CRLF on `*.bat`/`*.cmd`/`*.ps1`/`*.iss` — don't let an
   editor flip line endings on those.
-- **Offline by default.** The Workbench, the demo and both test suites run with no network and no Floor; the network
-  is only for optional downloads (TONE3000 browsing/previews, Floor art packs, the NAM training engine, build
-  tooling). Keep it that way: the catalog comes from HX Edit's local `res` folder.
+- **Offline by default.** The Workbench, the demo and the test suite run with no network and no Floor; the network is
+  only for optional downloads (TONE3000 browsing/previews, Floor art packs, the NAM training engine, build tooling).
+  Keep it that way: the catalog comes from HX Edit's local `res` folder.
 
 ## Finishing a change
 
-1. Mirror every shared edit into both `macos/src` and `windows/src` (the demo's behaviour goes into both copies, each
-   in its own language), and refresh any doc that names the behaviour (`README.md`, `electron/README.md`,
-   `macos/README-MACOS.md`, `windows/README.md`).
+1. Put platform-neutral code in `backend/src` (one copy, no per-system duplicates); native sources and binaries in
+   `backend/platform/<system>`; installer-side files in `packaging/<system>`; UI code in `frontend/src`. Refresh the
+   doc that names the behaviour (`README.md`, `frontend/README.md`, `packaging/*/README*.md`).
 2. Update the guard tests your edit broke, and add a test where the change is a behaviour (the demo/Electron tests
-   are the cheap place to assert wiring; `windows/tests` is where the page and Floor contracts are pinned).
-3. Run: `pytest macos/tests`, the touched `windows/tests` modules (at least the full suite with the two numpy
-   ignores above, expecting only the 13 baseline failures), `node --check` on the JS you touched, and `npm test` in
-   `electron/` when you touched `electron/`. For a page change, load `/` and `/focus` from the demo server too.
-4. Remove scratch files and `__pycache__`/`.pytest_cache` you created; review `git diff` — mirrored trees, no stray
-   leftovers, no new failures.
+   are the cheap place to assert wiring; `backend/tests` is where the page and Floor contracts are pinned).
+3. Run: `pytest` (expecting only the 12 baseline failures), `node --check` on the JS you touched, and
+   `npm test` in `frontend/` when you touched `frontend/`. For a page change, load `/` and `/focus` from the demo
+   server too.
+4. Remove scratch files and `__pycache__`/`.pytest_cache` you created; review `git diff` (moved files show as renames
+   when staged) — no stray leftovers, no new failures.

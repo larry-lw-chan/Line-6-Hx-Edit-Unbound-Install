@@ -14,9 +14,6 @@ on:
 jobs:
   build-macos-installer:
     runs-on: macos-14
-    defaults:
-      run:
-        working-directory: macos
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,19 +39,19 @@ jobs:
 
       - name: Build .pkg and .dmg installer
         run: |
-          chmod +x macos/*.sh macos/*.command
-          bash macos/build-macos-dmg.sh "${{ steps.ver.outputs.version }}"
+          chmod +x packaging/macos/*.sh packaging/macos/*.command
+          bash packaging/macos/build-macos-dmg.sh "${{ steps.ver.outputs.version }}"
 
       - name: Upload macOS installer artifacts
         uses: actions/upload-artifact@v4
         with:
           name: hx-edit-unbound-macos-${{ steps.ver.outputs.version }}
           path: |
-            macos/dist/HX-Edit-Unbound-Setup-*-macOS.dmg
-            macos/dist/HX-Edit-Unbound-Setup-*-macOS.pkg
+            dist/HX-Edit-Unbound-Setup-*-macOS.dmg
+            dist/HX-Edit-Unbound-Setup-*-macOS.pkg
 
   build-macos-desktop:
-    # The self-contained Electron app (electron/): the Workbench in its own window plus the backend's Python runtime.
+    # The self-contained Electron app (frontend/): the Workbench in its own window plus the backend's Python runtime.
     runs-on: macos-14
     steps:
       - name: Checkout repository
@@ -78,17 +75,17 @@ jobs:
           fi
 
       - name: Install the desktop app's dependencies
-        working-directory: electron
+        working-directory: frontend
         run: |
           npm install --no-audit --no-fund
           npm version "${{ steps.ver.outputs.version }}" --no-git-tag-version --allow-same-version
 
       - name: Run the desktop app's tests
-        working-directory: electron
+        working-directory: frontend
         run: npm test
 
       - name: Build the desktop app (.dmg + .zip, bundled Python runtime)
-        working-directory: electron
+        working-directory: frontend
         run: bash scripts/build-macos.sh
 
       - name: Upload the desktop app artifacts
@@ -96,5 +93,5 @@ jobs:
         with:
           name: hx-edit-unbound-desktop-macos-${{ steps.ver.outputs.version }}
           path: |
-            electron/dist/HX-Edit-Unbound-*.dmg
-            electron/dist/HX-Edit-Unbound-*.zip
+            frontend/dist/HX-Edit-Unbound-*.dmg
+            frontend/dist/HX-Edit-Unbound-*.zip

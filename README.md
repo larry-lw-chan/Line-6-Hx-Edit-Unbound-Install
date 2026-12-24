@@ -36,14 +36,17 @@
 
 ## Repository Structure
 
-| Folder | Platform | Main Contents |
+| Folder | What it is | Main Contents |
 |---|---|---|
-| [`windows/`](windows/) | **Windows 10 / 11 (64-bit)** | Inno Setup script (`HX-Edit-Unbound.iss`), 7-Zip packager (`build-installer.ps1`), setup/launcher scripts (`setup.ps1`, `start.ps1`, `demo-workbench.ps1`, `install-nam-training.ps1`, `installer.cmd`, `uninstall.cmd`), C# launcher (`HX-Edit-Unbound.exe`), full `src/`, `helix-lt-nam/` &amp; `hx-unbound-floor/` tools, PDF manuals (EN &amp; FR). |
-| [`macos/`](macos/) | **macOS (Intel &amp; Apple Silicon)** | Standalone macOS installer (`Installer HX Edit Unbound.command`), Bash installer/launchers (`setup-macos.sh`, `start-macos.sh`, `demo-workbench-macos.sh`, `install-nam-training-macos.sh`, `uninstall-macos.sh`, `build-macos-dmg.sh`), ZIP packager (`build-installer-mac.ps1`), full macOS-ready `src/`, companion tools, macOS PDF manuals (EN &amp; FR). |
+| [`frontend/`](frontend/) | **The Electron app** (Windows &amp; macOS) | `src/` (main process, preload, the page's host, menus, library, live session, TONE3000 key window), its node tests, `scripts/bundle-backend.py` and the packager. |
+| [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules, `workbench.html`, `focus_view.html` with their JS and pictures), `platform/windows/` (the C# helpers, `NamLibrary.exe`, `prepare-hx-edit.ps1`), `platform/macos/` (the ObjC sources, the Frida scripts injected into HX Edit), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. |
+| [`packaging/windows/`](packaging/windows/) | **Windows installers &amp; scripts** | Inno Setup script (`HX-Edit-Unbound.iss`), 7-Zip packager (`build-installer.ps1`), setup/launcher scripts (`setup.ps1`, `start.ps1`, `demo-workbench.ps1`, `install-nam-training.ps1`, `installer.cmd`, `uninstall.cmd`), C# launcher (`HX-Edit-Unbound.exe`), PDF manuals (EN &amp; FR). |
+| [`packaging/macos/`](packaging/macos/) | **macOS installers &amp; scripts** | Standalone macOS installer (`Installer HX Edit Unbound.command`), Bash installer/launchers (`setup-macos.sh`, `start-macos.sh`, `demo-workbench-macos.sh`, `install-nam-training-macos.sh`, `uninstall-macos.sh`, `build-macos-dmg.sh`), ZIP packager (`build-installer-mac.ps1`), macOS PDF manuals (EN &amp; FR). |
+| `helix-lt-nam/`, `hx-unbound-floor/` | **Companion tools** | The NAM converter and the Floor tools, shared by both systems. |
 | [`images/`](images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`36` screenshots + app icon). |
 
 > **Where to download prebuilt installers (`.exe` / `.zip` / `.dmg` / `.pkg`)?**  
-> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Compiled installer binaries (`HX-Edit-Unbound-Setup-Inno.exe`, `HX-Edit-Unbound-Setup.zip`, `HX-Edit-Unbound-Setup-macOS.zip`) belong in the **Releases** tab of this repository, or can be rebuilt locally from [`windows/`](windows/) and [`macos/`](macos/).
+> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Compiled installer binaries (`HX-Edit-Unbound-Setup-Inno.exe`, `HX-Edit-Unbound-Setup.zip`, `HX-Edit-Unbound-Setup-macOS.zip`) belong in the **Releases** tab of this repository, or can be rebuilt locally from [`packaging/windows/`](packaging/windows/) and [`packaging/macos/`](packaging/macos/).
 
 ---
 
@@ -76,30 +79,29 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
 3. Rehearse the [recovery procedure](https://github.com/Suddl3/hx-unbound-floor/blob/main/helix-floor/README.md#install-and-recovery), then flash your built `.hxf` onto the Helix Floor with Line 6 Updater (keep the generated `.live.json` file if you plan to send Art Packs / Focus View artwork to your Floor).
 4. Once installed, this release also gives you the newly added **functional Tuner** inside HX Edit Unbound.
 
-### 2. Windows (`windows/`)
+### 2. Windows (`packaging/windows/`)
 1. Install official **Line 6 HX Edit 3.82** (with Line 6 USB driver). *(If running from source scripts instead of the compiled installer, also install **Python 3.10+ 64-bit**.)*
-2. Run the compiled installer from **Releases** (`HX-Edit-Unbound-Setup-Inno.exe` / `HX-Edit-Unbound-Setup.zip`), or set up directly from [`windows/`](windows/) in PowerShell:
+2. Run the compiled installer from **Releases** (`HX-Edit-Unbound-Setup-Inno.exe` / `HX-Edit-Unbound-Setup.zip`), or set up directly from [`packaging/windows/`](packaging/windows/) in PowerShell:
    ```powershell
-   cd windows
+   cd packaging\windows
    .\setup.ps1
    .\start.ps1
    ```
    *(Run `.\start.ps1 -ToneKey` anytime to manage your saved TONE3000 Publishable Key, or use **TONE3000 key** in the app menu.)*
 3. Manuals:
-  * English: [`windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf)
-  * French (FR): [`windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf`](windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf)
+  * English: [`packaging/windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf`](packaging/windows/docs/guide/HX-Edit-Unbound-Manual-EN.pdf)
+  * French (FR): [`packaging/windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf`](packaging/windows/docs/guide/HX-Edit-Unbound-Manual-FR.pdf)
 
-### 3. macOS (`macos/`) &mdash; Experimental / Partial Compatibility
+### 3. macOS (`packaging/macos/`) &mdash; Experimental / Partial Compatibility
 1. Install official **Line 6 HX Edit 3.82** (`/Applications/Line6/HX Edit.app`) and **Python 3.10+**.
-2. Extract the macOS setup archive from **Releases** (`HX-Edit-Unbound-Setup-macOS.zip`) or copy [`macos/`](macos/), then **Right-click &rarr; Open** `Installer HX Edit Unbound.command`, or run in Terminal:
+2. Extract the macOS setup archive from **Releases** (`HX-Edit-Unbound-Setup-macOS.zip`) or copy [`packaging/macos/`](packaging/macos/), then **Right-click &rarr; Open** `Installer HX Edit Unbound.command`, or run in Terminal:
    ```bash
-   cd macos
-   bash macos/setup-macos.sh
+   bash packaging/macos/setup-macos.sh
    ```
-   *(Run `bash macos/start-macos.sh --tone-key` to manage your saved TONE3000 Publishable Key from Terminal.)*
-3. See [`macos/README-MACOS.md`](macos/README-MACOS.md) and the macOS compatibility manuals before installing (offline Workbench and its browser Tuner work on all Intel &amp; Apple Silicon Macs; Frida `HX Edit NAM` mode with `TONE3000 key` UI targets Apple Silicon only; C#/WebView2 overlays remain Windows-only):
-   * English: [`macos/docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`](macos/docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf)
-   * French (FR): [`macos/docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`](macos/docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf)
+   *(Run `bash packaging/macos/start-macos.sh --tone-key` to manage your saved TONE3000 Publishable Key from Terminal.)*
+3. See [`packaging/macos/README-MACOS.md`](packaging/macos/README-MACOS.md) and the macOS compatibility manuals before installing (offline Workbench and its browser Tuner work on all Intel &amp; Apple Silicon Macs; Frida `HX Edit NAM` mode with `TONE3000 key` UI targets Apple Silicon only; C#/WebView2 overlays remain Windows-only):
+   * English: [`packaging/macos/docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`](packaging/macos/docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf)
+   * French (FR): [`packaging/macos/docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`](packaging/macos/docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf)
 
 ---
 

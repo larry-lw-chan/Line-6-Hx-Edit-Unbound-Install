@@ -1,6 +1,4 @@
 # Python / environments / builds
-/helix-lt-nam/
-/hx-unbound-floor/
 .venv/
 **/__pycache__/
 *.py[cod]
@@ -8,13 +6,13 @@
 **/dist/
 *.egg-info/
 # the Electron app's own build resources (icon.png / icon.ico) are part of the source
-!/electron/build/
+!/frontend/build/
 
-# Electron desktop app (electron/): dependencies, the bundled backend and its caches are built, not committed
-/electron/node_modules/
-/electron/vendor/
-/electron/.cache/
-/electron/build/icon.icns
+# The Electron frontend (frontend/): dependencies, the bundled backend and its caches are built, not committed
+/frontend/node_modules/
+/frontend/vendor/
+/frontend/.cache/
+/frontend/build/icon.icns
 
 # Large compiled installers (upload these to GitHub Releases instead of Git commits; GitHub blocks files > 100 MB)
 *.dmg
