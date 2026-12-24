@@ -42,7 +42,16 @@ shape when you package.
   `nam_catalog.py`, `floor_*.py`, `nam_*.py` are the supporting modules.
 - `workbench_demo.py` serves the whole app over HTTP with an in-memory preset, no Floor and no HX Edit running:
   pages at `/` and `/focus`, JSON API under `/api/` (`/api/boot`, `/api/action`, `/api/preset`). The Electron app runs
-  `workbench_demo.py --electron` and its `preload.js` + `bridge.js` play the `window.chrome.webview` host.
+  `workbench_demo.py --electron --live` and its `preload.js` + `bridge.js` play the `window.chrome.webview` host.
+- **The live Workbench over USB** (`--live`): `floor_usb.py` speaks the unit's MessagePort streams and the editor
+  service (0x14 load preset, 0x15 set / 0x16 get edit buffer, 0x17 current preset, 0x4f the HX Unbound identify query,
+  librarian 0x01 preset list) over interface 0 with pyusb and HX Edit's own `libusb-1.0.0.dylib`; `helix_blob.py` is
+  the "l6-helix" edit-buffer blob (two DSP grids of 20 entries, the `.models` sections, the snapshots); `floor_live.py`
+  is `LiveSession`, a `DemoSession` subclass that builds the page's state from the blob and writes the page's asks back
+  (params, `@enabled`, models, add/remove/move, tempo, preset load, undo/redo; snapshots, save and the ends are still
+  notices). Model ids are HX Edit's `res/Helix.sym` table (its position is the id) plus the NAM blocks the firmware
+  declares in its 0x4f reply. **HX Edit holds the same USB interface**: with it running, `--live` falls back to the demo
+  session and `/api/live` says why (the page's banner shows it).
 - Platform drivers are Python modules in `backend/src` (`sys.platform` / `os.name` decides): `start-hx-edit-nam.pyw`
   (Windows: Frida into HX Edit, the C# panes, `device_connection_watch.py`, `nam_sidebar.py`, `tone_browser.py`,
   `focus_view.py`, `dsp_meter.py`, `window_frame.py`), `start-hx-edit-nam-macos.py` (macOS: Frida Gadget into HX Edit,

@@ -34,6 +34,17 @@ in CI (`.github/workflows/build-macos.yml`).
   **Editor | Focus** switch opens the Focus view and comes back), Level presets, the DSP meter and the Tuner.
   The app's menus do what the browser demo's banner did: import NAM captures and folders, Helix HLX/HLS/HLB files,
   preset JSON import/export, the TONE3000 Publishable Key.
+* **The live Workbench over USB** — **close HX Edit first**: HX Edit holds the Helix's USB interface, and while it
+  runs the app keeps its offline demo preset and the banner at the top says why. With HX Edit closed, the app opens
+  the unit itself and the Workbench edits **the preset that is on the Floor**: the banner names the unit and the preset
+  (`LIVE · Helix Floor · setlist 1 preset 1 · US Double Nrm`), the chain, the block names and every knob value come
+  from the unit's edit buffer, and a change goes straight to the Floor's sound (the edit buffer, never its stored
+  presets). What the live session does today: parameter values, bypass, Mono/Stereo versions, a block's model (amps,
+  preamps, delays, reverbs), adding a block to an empty place, removing and moving a block, the tempo, loading a stored
+  preset, undo and redo, and **File &rarr; Reload From Helix Floor** to take the unit's preset again. Still offline-only
+  (they answer with a notice): saving to the unit, snapshots, the routing ends (input/output/split/mixer), captures and
+  IR slots. Nothing is written to the Floor's stored presets, and HX Edit and the app cannot use the USB link at the
+  same time.
 * **File &rarr; Live HX Edit NAM…** (Apple Silicon, `arm64`, only): starts `backend/src/start-hx-edit-nam-macos.py`
   with the app's bundled runtime — a private copy of HX Edit 3.82 with Frida Gadget and the TONE3000 pane
   (`tone_card.html` / `tone_side.html`), exactly what the old `start-macos.sh --hx-edit` did. It needs the pieces

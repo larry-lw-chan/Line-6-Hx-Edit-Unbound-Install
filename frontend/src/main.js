@@ -126,7 +126,9 @@ async function startBackend() {
   log(`backend root: ${root}`);
   backend = new Backend({
     command: runtime.command,
-    args: ['-E', '-s', '-B', '-u', script, '--electron', '--port', '0', '--resources', resources],
+    // --live: the Workbench edits the Helix on USB (floor_live.LiveSession). When no unit answers — or HX Edit holds
+    // its USB interface — workbench_demo.py keeps the demo session and the page's banner says why.
+    args: ['-E', '-s', '-B', '-u', script, '--electron', '--live', '--port', '0', '--resources', resources],
     cwd: root,
   });
   backend.on('log', line => log(line));
@@ -338,6 +340,7 @@ const actions = {
     shell.openPath(folder);
   },
   nextPreset: () => clickInPage("window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({name: 'preset', value: 'next'}))"),
+  reloadFloor: () => clickInPage("window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({name: 'reload'}))"),
   launchLive: () => launchLive(),
   openDocs: () => openExternal(DOCS_URL),
   openProject: () => openExternal(PROJECT_URL),

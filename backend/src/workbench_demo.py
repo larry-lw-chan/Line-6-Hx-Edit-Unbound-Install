@@ -1560,9 +1560,10 @@ _DEMO_HELPERS_JS = r"""
 """
 
 
-def _offline_script() -> str:
+def _offline_script(label_text: str = "OFFLINE DEMO · NO AUDIO · NO CONNECTION OR FLOOR SAVE") -> str:
     """The page's host in a plain browser: window.chrome.webview, file inputs for the library's choose requests, the
-    demo's Tuner and the banner with the demo's own tools (the Electron app puts these in its preload and menus)."""
+    demo's Tuner and the banner with the demo's own tools (the Electron app puts these in its preload and menus).
+    label_text: what the banner says; a live session names its unit instead (LIVE_LABEL_TEXT)."""
     return r"""
 (() => {
   const listeners = new Set();
@@ -1684,7 +1685,7 @@ def _offline_script() -> str:
     banner.className = 'demo-banner';
         const label = document.createElement('span');
         label.className = 'demo-label';
-        label.textContent = 'OFFLINE DEMO · NO AUDIO · NO CONNECTION OR FLOOR SAVE';
+        label.textContent = __BANNER_LABEL__;
         const tools = document.createElement('span');
         tools.className = 'demo-tools';
         const file = document.createElement('input');
@@ -1761,10 +1762,10 @@ def _offline_script() -> str:
         navObserver.observe(document.body, {childList: true, subtree: true});
         renderOfflineTone();
         fetch('/api/boot').then(response => response.json()).then(deliver)
-            .catch(() => { label.textContent = 'OFFLINE DEMO · CATALOG LOAD ERROR'; });
+            .catch(() => { label.textContent = __BANNER_ERROR__; });
   });
 })();
-"""
+""".replace("__BANNER_LABEL__", json.dumps(label_text)).replace("__BANNER_ERROR__", json.dumps(label_text.split("·")[0].strip() + " · CATALOG LOAD ERROR"))
 
 
 def _embedded_script() -> str:
@@ -1839,6 +1840,20 @@ def embedded_page(source: str) -> str:
     return _with_demo_script(_demo_source(source), _DEMO_TONE_STYLE, _embedded_script())
 
 
+def live_page(source: str, embedded: bool = False) -> str:
+    """The page with a Helix on USB: the unit's own preset, the real words (nothing is demoed), and a banner naming
+    the unit and the preset the edit buffer holds. In a plain browser the offline host script stands in for the
+    desktop app's preload; the Electron app's own preload is the host."""
+    script = (_embedded_script() if embedded else _offline_script(LIVE_LABEL_TEXT)) + _LIVE_BANNER_JS
+    return _with_demo_script(source, _DEMO_TONE_STYLE + _LIVE_BANNER_STYLE, script)
+
+
+def live_focus_page(source: str, embedded: bool = False) -> str:
+    """Focus view with a Helix on USB: the same live session behind it as the Workbench."""
+    script = _embedded_script() if embedded else _offline_script(LIVE_LABEL_TEXT)
+    return _with_demo_script(source, _LIVE_BANNER_STYLE, script + _LIVE_BANNER_JS)
+
+
 def offline_focus_page(source: str) -> str:
     """Focus view in a plain browser: Focus Mode's own page (focus_view.html), with the demo's host and banner. It is
     the same demo session as the Workbench: the preset, the block you picked and the undo history are the same."""
@@ -1850,16 +1865,81 @@ def embedded_focus_page(source: str) -> str:
     return source
 
 
+# ---- the live Workbench page (a Helix on USB: floor_live.LiveSession) --------------------------------------------
+# The same page, with the unit's own words (nothing is demoed) and a banner naming the unit and the preset the edit
+# buffer holds. It reads /api/live, which floor_live.LiveSession.device_status answers.
+LIVE_LABEL_TEXT = "LIVE · HELIX ON USB · READING THE EDIT BUFFER…"
+_LIVE_BANNER_STYLE = """
+<style>
+    .app { height: calc(100% - 36px); margin-top: 36px; }
+    .live-banner { position: fixed; z-index: 10000; inset: 0 0 auto; height: 36px; display: flex; align-items: center;
+                gap: 10px; padding: 0 12px; background: #101a12; color: #e8eaee; border-bottom: 1px solid #2f4a33;
+                font: 600 11px/1.2 'Segoe UI', sans-serif; letter-spacing: 0; white-space: nowrap;
+                box-shadow: 0 2px 8px rgb(0 0 0 / .24); }
+        .live-label { min-width: 0; overflow: hidden; color: #cfe7d2; text-overflow: ellipsis; }
+        .live-label::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 1px 0;
+                border-radius: 50%; background: #5fd07a; vertical-align: middle; }
+        .live-label.offline::before { background: #d7ed65; }
+    @media (max-width: 720px) { .app { height: calc(100% - 68px); margin-top: 68px; }
+        .live-banner { height: 68px; align-items: flex-start; flex-direction: column; justify-content: center; padding: 5px 10px; } }
+</style>
+"""
+
+_LIVE_BANNER_JS = r"""
+    const liveBanner = () => {
+        // (a plain browser already has the offline script's own banner: only its label changes; the desktop app's page
+        // has none, so the live banner is made here)
+        let label = document.querySelector('.live-banner .live-label') || document.querySelector('.demo-banner .demo-label');
+        if (!label) {
+            const banner = document.createElement('div');
+            banner.className = 'live-banner';
+            label = document.createElement('span');
+            label.className = 'live-label';
+            label.textContent = 'HELIX · reading the edit buffer…';
+            banner.append(label);
+            document.body.prepend(banner);
+        }
+        const refresh = () => fetch('/api/live').then(response => response.json()).then(status => {
+            if (status && status.live) {
+                label.className = label.className.replace('offline', '').trim() + ' live-label';
+                label.textContent = `LIVE · ${status.model || 'Helix'} · setlist ${(status.setlist || 0) + 1} preset ${(status.preset || 0) + 1}`
+                    + ` · ${status.name || '(unnamed)'}${status.modified ? ' · edited' : ''}`;
+            } else {
+                label.className = 'live-label offline';
+                label.textContent = `NOT CONNECTED${status && status.error ? ' · ' + status.error : ''}`;
+            }
+        }).catch(() => { label.className = 'live-label offline'; label.textContent = 'NOT CONNECTED · the unit is not answering'; });
+        refresh();
+        setInterval(refresh, 5000);
+    };
+    document.addEventListener('DOMContentLoaded', liveBanner);
+"""
+
+
 class DemoServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, session: DemoSession, asset_folders: dict[str, Path], embedded: bool = False):
+    def __init__(self, address, session: DemoSession, asset_folders: dict[str, Path], embedded: bool = False,
+                 live: bool = False):
         self.session = session
         self.asset_folders = asset_folders
         # (embedded: the desktop app serves the page: its preload script is the page's host, with no browser banner)
         self.embedded = embedded
+        # (live: the session is a Helix on USB, floor_live.LiveSession; the page shows the unit's own words and a banner)
+        self.live = live
         super().__init__(address, DemoHandler)
+
+
+def _live_status(server: "DemoServer") -> dict:
+    """What the live banner asks for: the unit and its preset when the session is live, else why it is not."""
+    status = getattr(server.session, "device_status", None)
+    if callable(status):
+        return status()
+    return {"live": False, "error": getattr(server, "live_error", "") or "no Helix answered on USB"}
+
+
+DemoServer.live_status = lambda self: _live_status(self)
 
 
 class DemoHandler(BaseHTTPRequestHandler):
@@ -1869,14 +1949,22 @@ class DemoHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path in ("/", "/workbench.html"):
             source = (ROOT / "workbench.html").read_text(encoding="utf-8")
-            page = embedded_page(source) if self.server.embedded else offline_page(source)
+            if self.server.live:
+                page = live_page(source, self.server.embedded)
+            else:
+                page = embedded_page(source) if self.server.embedded else offline_page(source)
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path in ("/focus", "/focus_view.html"):
             source = (ROOT / "focus_view.html").read_text(encoding="utf-8")
-            page = embedded_focus_page(source) if self.server.embedded else offline_focus_page(source)
+            if self.server.live:
+                page = live_focus_page(source, self.server.embedded)
+            else:
+                page = embedded_focus_page(source) if self.server.embedded else offline_focus_page(source)
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/api/boot":
             self._json(200, self.server.session.boot_messages())
+        elif path == "/api/live":
+            self._json(200, self.server.live_status())
         elif path == "/api/preset":
             self._json(200, self.server.session.preset_document())
         elif path == "/api/preset.json":
@@ -2010,11 +2098,23 @@ def make_catalog(resources: Path) -> tuple[dict, dict[str, Path]]:
     return localize_asset_urls(found), folders
 
 
-def create_server(resources: Path, port: int = 0, *, embedded: bool = False) -> DemoServer:
+def create_server(resources: Path, port: int = 0, *, embedded: bool = False, live: bool = False) -> DemoServer:
     """The Workbench's local server on 127.0.0.1:port (0: any free port), with the catalog HX Edit's own files make.
-    embedded: the desktop app (frontend/src/main.js) is the host and its preload script the page's window.chrome.webview."""
+    embedded: the desktop app (frontend/src/main.js) is the host and its preload script the page's window.chrome.webview.
+    live: the session is the Helix on USB (floor_live.LiveSession); when no unit answers (or HX Edit holds its USB
+    interface) the demo session stands in and the banner says why."""
     catalog, folders = make_catalog(resources)
-    return DemoServer(("127.0.0.1", port), DemoSession(catalog), folders, embedded=embedded)
+    session, error = DemoSession(catalog), ""
+    if live:
+        import floor_live
+        try:
+            session = floor_live.LiveSession(catalog, resources)
+        except Exception as failure:                                  # (no unit, HX Edit holding the interface, …)
+            error = str(failure)
+            session = DemoSession(catalog)
+    server = DemoServer(("127.0.0.1", port), session, folders, embedded=embedded, live=live)
+    server.live_error = error
+    return server
 
 
 # The desktop app reads this line on stdout to learn the address it listens on (frontend/src/backend.js).
@@ -2038,17 +2138,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-browser", action="store_true", help="serve the demo without opening a browser")
     parser.add_argument("--electron", action="store_true",
                         help="serve the desktop app's page, print one ready line on stdout and stop when stdin closes")
+    parser.add_argument("--live", action="store_true",
+                        help="serve the Helix on USB (floor_live.LiveSession) instead of the demo preset; HX Edit must be closed")
     args = parser.parse_args(argv)
     resources = find_resources(args.resources)
     if resources is None:
         parser.error("HX Edit resources were not found; pass --resources PATH_TO_RES")
     try:
-        server = create_server(resources, args.port, embedded=args.electron)
+        server = create_server(resources, args.port, embedded=args.electron, live=args.live)
     except (OSError, ValueError, KeyError) as error:
         parser.error(f"could not build the local demo catalog: {error}")
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     if args.electron:
         print(READY_PREFIX + json.dumps({"url": url, "port": server.server_address[1]}), flush=True)
+        if args.live and server.live_error:
+            print(f"live session unavailable: {server.live_error}", file=sys.stderr, flush=True)
         threading.Thread(target=_stop_when_stdin_closes, args=(server,), daemon=True).start()
     else:
         print(f"Workbench demo: {url}")

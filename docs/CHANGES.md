@@ -1,3 +1,26 @@
+# Modifications — live Workbench over USB
+
+- `backend/src/floor_usb.py` (new) — the Helix's USB link and its editor service without HX Edit: the MessagePort
+  streams (SYN/DATA/WIN/heartbeat on the editor, librarian and notify ports), the select-service handshake, commands
+  0x14/0x15/0x16/0x17, the librarian preset list and the HX Unbound identify query 0x4f, over interface 0 with pyusb and
+  HX Edit's own `libusb-1.0.0.dylib`. Names the two Helix products it can read (Helix Floor 0x4248, Helix LT 0x424A)
+  and reports a busy interface (HX Edit running) as "close HX Edit".
+- `backend/src/helix_blob.py` (new) — the unit's "l6-helix" edit-buffer blob: decode/encode with the offset table (an
+  untouched section is copied byte for byte, so a unit-made blob round trips exactly), the two DSP grids of twenty
+  entries, block model/kind/enabled/values, new blocks with the unit's own shape (the delay/reverb short count), the
+  snapshots' names and the tempo.
+- `backend/src/floor_live.py` (new) — `LiveSession`: the Workbench's session over USB. Builds the page's state from the
+  edit buffer (blocks, routes, split and mixer, values, snapshots, tempo, the setlist's preset names) and writes the
+  page's asks back with 0x15: parameter values, `@enabled`, `@trails`, `@stereo` (the Mono/Stereo model id), a block's
+  model, add/remove/move, tempo, loading a stored preset, undo/redo (the previous blobs), reload. Model ids come from
+  `res/Helix.sym` (its position is the id) with the NAM blocks the firmware's 0x4f reply declares.
+- `backend/src/workbench_demo.py` — `--live` serves the live session instead of the demo preset (falling back to the
+  demo when no unit answers, with the reason in `server.live_error`), serves the page with its own words and a live
+  banner instead of the demo's, and adds `/api/live` for the banner.
+- `frontend/src/main.js`, `frontend/src/menu.js` — the app starts the backend with `--live`, and **File → Reload From
+  Helix Floor** posts the live session's `reload`.
+- `backend/src/build-windows.py` — packs the three new modules.
+
 # Modifications Windows
 
 - `windows/src/start-hx-edit-nam.pyw` — ajoute une seconde tentative de lecture initiale du Floor après une courte pause lors d'un échec transitoire, et limite à environ 18 secondes la phase de lecture/application au démarrage. Ajoute également l'écran de gestion de la clé TONE3000 : saisie masquée, validation du format, sauvegarde ou suppression dans le fichier utilisateur. La variable `T3K_PUBLISHABLE_KEY` garde la priorité ; la valeur saisie n'est pas journalisée.

@@ -38,6 +38,7 @@ function buildTemplate({ actions, isMac, liveSupported, devTools, appName }) {
       item('Export Preset JSON…', 'exportPreset', { accelerator: 'CmdOrCtrl+S' }),
       item('Export HX Unbound HLS…', 'exportHls'),
       { type: 'separator' },
+      item('Reload From Helix Floor', 'reloadFloor'),
       item('Live HX Edit NAM…', 'launchLive', { enabled: liveSupported }),
       { type: 'separator' },
       isMac ? { role: 'close' } : { role: 'quit' },

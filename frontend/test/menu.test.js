@@ -43,6 +43,15 @@ test('the menus offer the library files, the Tuner and the TONE3000 key, wired t
   assert.deepEqual(seen, ['tuner', 'toneKey', 'launchLive', 'importNam']);
 });
 
+test('the File menu offers reloading the preset from the Helix on USB', () => {
+  const seen = [];
+  const template = buildTemplate({ actions: actionRecorder(seen), isMac: true, liveSupported: true, devTools: false, appName: 'HX Edit Unbound' });
+  const reload = item(template, 'Reload From Helix Floor');
+  assert.ok(reload, 'Reload From Helix Floor is in the menus');
+  reload.click();
+  assert.deepEqual(seen, ['reloadFloor']);
+});
+
 test('the live session item is disabled where it cannot run', () => {
   const template = buildTemplate({ actions: actionRecorder([]), isMac: false, liveSupported: false, devTools: false, appName: 'HX Edit Unbound' });
   assert.equal(item(template, 'Live HX Edit NAM…').enabled, false);

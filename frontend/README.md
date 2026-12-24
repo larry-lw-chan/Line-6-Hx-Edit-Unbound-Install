@@ -8,6 +8,11 @@ It carries a Python runtime of its own, so a player needs nothing but the app an
 app is the whole product (the installer, the live session and the key window are all inside it); the script-based
 Windows app still lives in `../packaging/windows/` until this app takes Windows over too.
 
+The Workbench is **live over USB**: the app starts its backend with `--live`, so with HX Edit closed the editor shows the
+preset that is on the Helix and writes the edits to the unit's edit buffer (`../backend/src/floor_live.py`, over
+`floor_usb.py` and `helix_blob.py`). With HX Edit running (it holds the same USB interface) or no Helix on USB, the
+backend keeps the offline demo session and the page's banner says why.
+
 ## What is inside
 
 | Part | Where | What it does |
@@ -18,6 +23,7 @@ Windows app still lives in `../packaging/windows/` until this app takes Windows 
 | Backend supervisor | `src/backend.js` | starts `workbench_demo.py --electron`, reads its ready line, stops it cleanly |
 | Paths and runtimes | `src/paths.js` | finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
 | Live session and key | `src/live.js` | `start-hx-edit-nam-macos.py` (Apple Silicon) and the TONE3000 key file |
+| Live Workbench over USB | `../backend/src/floor_live.py` | `workbench_demo.py --live`: the Helix's own preset in the editor (HX Edit must be closed) |
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
 | Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `backend/platform/macos`, converter, live pieces |
