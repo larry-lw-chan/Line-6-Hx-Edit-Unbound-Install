@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import focus_view  # noqa: E402
 import workbench  # noqa: E402
 from dsp_meter import DspMeter  # noqa: E402
-from test_focus_view import NODE, FakePane, resources, run_js  # noqa: E402
+from test_focus_view import NODE, FakePane, resources, run_js, run_js_source  # noqa: E402
 
 
 def setUpModule():
@@ -1701,6 +1701,50 @@ class ReviewFindingTests(unittest.TestCase):
         script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("slot: command.slot, model: next, until: Date.now() + ADD_FOLLOW_MS};", script)
         self.assertIn('const made = focusAddMade(blocks, addFollow, namEngines);', script)
+
+
+class BlockStatusTests(unittest.TestCase):
+    """A block's status line says its mono / stereo version next to its kind and on / bypassed state."""
+
+    def helpers(self):
+        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        start = page.index('const stereoWord = block => {')
+        end = page.index("// The block's status line", start)
+        word = page[start:end]
+        start = page.index('function blockStatus(block) {')
+        end = page.index('// Units of a DSP', start)
+        return page, word, page[start:end]
+
+    def test_the_words_are_mono_or_stereo_by_the_models_own_version(self):
+        page, word, status = self.helpers()
+        source = "\n".join([
+            "const catalog = {models: {SW: {stereo: true}}, loadsStereo: {SW: 5, SO: 4}};",
+            "const isChain = block => /^block[0-9]{1,2}$/.test(block.id);",
+            "const stereoBlock = block => block.stereo === true;",
+            "const stereoSwitch = symbol => !!(catalog.models && (catalog.models[symbol] || {}).stereo);",
+            word, status,
+            "function model() { return {name: 'Reverb', bypass: true, category: 'Reverb'}; }",
+            "function capture() { return null; }",
+            "function kindOf() { return 'Reverb'; }",
+        ])
+        got = run_js_source(source, "["
+            "stereoWord({id:'block0', model:'SW', stereo:true}),"
+            "stereoWord({id:'block0', model:'SW', stereo:false}),"
+            "stereoWord({id:'block0', model:'SW'}),"
+            "stereoWord({id:'block0', model:'SO'}),"
+            "stereoWord({id:'block0', model:'MO'}),"
+            "stereoWord({id:'inputA', model:'SW'}),"
+            "blockStatus({id:'block0', model:'SW', stereo:true, enabled:true}),"
+            "blockStatus({id:'block0', model:'SW', stereo:false, enabled:true}),"
+            "blockStatus({id:'block0', model:'SW', stereo:true, enabled:false}),"
+            "]")
+        self.assertEqual(got, ['Stereo', 'Mono', 'Mono', 'Stereo', 'Mono', '',
+                              'Reverb \u00b7 on \u00b7 Stereo', 'Reverb \u00b7 on \u00b7 Mono',
+                              'Reverb \u00b7 bypassed \u00b7 Stereo'])
+        # both places that show a block's status line use the same words (the edit panel and the picker card)
+        self.assertIn("line.append(el('span', 'led' + (block.enabled ? '' : ' off')), el('span', '', blockStatus(block)));", page)
+        self.assertIn("name.append(el('span', '', title(block)), el('small', '', blockStatus(block)));", page)
+        self.assertEqual(page.count('blockStatus(block)'), 3)      # (its own definition once, the two lines)
 
 
 if __name__ == '__main__':

@@ -1167,6 +1167,21 @@ const declaredCost = block => !!(catalog && catalog.nam.includes(block.model));
 const stereoBlock = block => block.stereo === true;
 // Whether a model has that switch: HX Edit's picker's Stereo folder gives its stereo version, its Mono folder's mono one
 const stereoSwitch = symbol => !!(catalog && catalog.models && (catalog.models[symbol] || {}).stereo);
+// The words for a block's own version, shown in its status line: a model with the @stereo switch is Mono or Stereo
+// by that switch; a stereo-only model (HX Edit gives it load_stereo and no switch) is always Stereo; the rest Mono.
+// The ends, the split and the mixer are not chain blocks and have no version of their own.
+const stereoWord = block => {
+  if (!isChain(block)) return '';
+  const symbol = block.model || '';
+  if (stereoSwitch(symbol)) return stereoBlock(block) ? 'Stereo' : 'Mono';
+  return Number.isFinite(Number(((catalog && catalog.loadsStereo) || {})[symbol])) ? 'Stereo' : 'Mono';
+};
+// The block's status line: its kind (a capture's name when it holds one), whether it is on, and its Mono / Stereo.
+function blockStatus(block) {
+  const m = model(block), taken = capture(block);
+  return [taken ? m.name : kindOf(block), m.bypass ? (block.enabled ? 'on' : 'bypassed') : '', stereoWord(block)]
+    .filter(Boolean).join(' · ');
+}
 // Units of a DSP's 75 (the meter's, the firmware's cost / 100) as the share the picker and the Floor show:
 // 32.5 -> 43, 36 -> 48, 7.5 -> 10 (floor_firmware.share; not the units themselves as a %)
 const unitShare = units => Math.round(units / 75 * 100);
@@ -1812,7 +1827,7 @@ function card(block, picker) {
   else box.append(image(pictures(block), 'pic'));
   const head = el('div'), line = el('p');
   head.append(el('h4', '', title(block))); head.firstChild.title = title(block);
-  line.append(el('span', 'led' + (block.enabled ? '' : ' off')), el('span', '', [taken ? m.name : kindOf(block), m.bypass ? (block.enabled ? 'on' : 'bypassed') : ''].filter(Boolean).join(' · ')));
+  line.append(el('span', 'led' + (block.enabled ? '' : ' off')), el('span', '', blockStatus(block)));
   head.append(line);
   box.append(head);
   if (picker) {
@@ -2666,7 +2681,7 @@ function editParams(block, list) {
   }
   const m = model(block), taken = capture(block);
   if (isChain(block)) name.append(image(pictures(block), '', true));
-  name.append(el('span', '', title(block)), el('small', '', [taken ? m.name : kindOf(block), m.bypass ? (block.enabled ? 'on' : 'bypassed') : ''].filter(Boolean).join(' · ')));
+  name.append(el('span', '', title(block)), el('small', '', blockStatus(block)));
   name.title = title(block);
   if (isChain(block) && m.bypass) {
     const power = el('button', 'btn power'); power.innerHTML = ICON.power;
