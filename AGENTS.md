@@ -1,24 +1,27 @@
 # AGENTS.md
 
-HX Edit Unbound: the **Workbench** editor and companions (NAM capture library, TONE3000, Focus Mode, Levels, Tuner)
-built over Line 6's HX Edit 3.82 and a Helix Floor running [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor)
-firmware. One **Electron frontend** (`frontend/`) and one **Python backend** (`backend/`) for Windows and macOS.
-The old macOS and Windows script launchers are gone — Electron is the app on both (the `.dmg` from
-`frontend/scripts/build-macos.sh`, the NSIS installer from `frontend/scripts/build-windows.py`).
-Player-facing docs live in `docs/` (`README-WINDOWS.md`, `README-MACOS.md`, the manuals). The Floor is optional to work
-here: the in-memory demo and the test suite run without any hardware.
+HX Edit Unbound: the standalone **Workbench** desktop editor for the Line 6 Helix Floor, with the NAM library,
+Focus view, DSP meter, Tuner and the other Workbench companions. One **Electron frontend** (`frontend/`) and one
+**Python backend** (`backend/`) for Windows and macOS, built over Line 6's HX Edit 3.82 catalog and a Helix Floor
+running [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware.
+The old macOS and Windows script launchers and the native HX Edit integrations are gone — Electron is the app on both
+(the `.dmg` from `frontend/scripts/build-macos.sh`, the NSIS installer from `frontend/scripts/build-windows.py`).
+HX Edit 3.82 is now only a source of its local catalog files; the app does not start or inject into it.
+Player-facing docs live in `docs/` (`README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, the older manuals).
+The Floor is optional to work here: the in-memory demo and the test suite run without any hardware.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `ui/` (the pages, JS and pictures), `test/` (node tests), `scripts/` (`bundle-backend.py`, `build-macos.sh`, `build-windows.py`), and `images/` (the screenshots the root `README.md` shows). |
-| `frontend/ui/` | every GUI file: `workbench.html`, `focus_view.html`, `library_card.html`, `tone_card.html`, `tone_side.html`, their JS, the pictures they show (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`) and `real_names.csv`. The Python backend reads/serves them through `backend/src/ui_assets.py` (a checkout's `frontend/ui`; `ui/` beside `src/` in the bundle). |
+| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `test/` (node tests), `scripts/` (`bundle-backend.py`, `build-macos.sh`, `build-windows.py`), and `images/` (the screenshots the root `README.md` shows). |
+| `frontend/ui/` | all GUI assets. The standalone app serves `workbench.html` and `focus_view.html`; both load `pane_controls.js` and `floor_packs.js`, and the Workbench also loads `workbench_layout.js`. Their pictures live in `helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/` and `nav_images/`; `real_names.csv` supplies names. Old HX Edit-injected view files (`library_card.html`, `tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) remain in this folder but the standalone pages do not load them. The Python backend reads/serves the live page files through `backend/src/ui_assets.py` (a checkout's `frontend/ui`; `ui/` beside `src/` in the bundle). |
 | `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py`, `floor_*.py`, `nam_*.py`, …). |
-| `backend/tests/` | the one pytest suite (~410 tests, pinned by the root `pyproject.toml`'s `[tool.pytest.ini_options]`) + node probes (`*_probe.cjs`), so Node must be on PATH. `conftest.py` isolates every run from the player's data. |
+| `backend/tests/` | the one pytest suite (416 tests collected; 393 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`) and the NAM training tools. |
 | `docs/` | the player docs: `README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (EN/FR manuals, PDF + HTML) and `screenshots/`. |
 | `backend/lib/` | the 9 bundled NAM converter files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json` and `LICENSE`. `backend/lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
+| `.github/workflows/` | `build-macos.yml` and `build-windows.yml` are the manual/reusable desktop builds; `release.yml` runs on a `v*` tag, calls both and publishes the `.dmg` and `.exe` GitHub Release assets. |
 
 **In the bundle `src/`, `ui/` and `lib/` sit beside each other.** The Electron bundle carries the backend at
 `Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `ui/`, `lib/`). In a checkout the
@@ -31,14 +34,16 @@ as `lib/` beside `src/`. Keep that shape when you package.
 - Two pages speak the same protocol: `workbench.html` (the editor) and `focus_view.html` (Focus Mode / Focus view).
   The page posts `{name, value}` asks (`select`, `set`, `model`, `add`, `capture`, `snapshot`, `preset`, `undo`,
   `redo`, `menu`, `exit`, …) and receives `{type, …}` messages (`catalog`, `state`, `dsp`, `notice`, …).
-  Shared page code: `workbench_layout.js`, `pane_controls.js`, `target_binding.js`, `focus_view.js`, `floor_packs.js`.
 - The pages, their JS and the pictures they show live in `frontend/ui/` (not in `backend/src`): Python finds the
   folder through `ui_assets.UI` (`frontend/ui` in a checkout, `ui/` beside `src/` in the Electron bundle). A new GUI
   asset goes there, and `bundle-backend.py` copies the whole `frontend/ui` folder.
-- `target_binding.js` holds the writes to the edit buffer (parameters, `setModel`, `setStereo` for `@stereo`): a new
-  block edit goes through it rather than posting a raw ask.
-- `workbench.py` / `focus_view.py` are the Python side that reads HX Edit's catalog and talks to the Floor;
-  `nam_catalog.py`, `floor_*.py`, `nam_*.py` are the supporting modules.
+- The standalone pages are self-contained. `workbench.html` loads `pane_controls.js`, `workbench_layout.js` and
+  `floor_packs.js` before its inline script; `focus_view.html` loads `pane_controls.js` and `floor_packs.js` before
+  its own. The old injection-only files in `frontend/ui/` still have guard tests, but they are not part of the app's
+  page wiring.
+- `workbench.py` and `focus_view.py` build the catalog, library, layout and view data. `workbench_demo.py` is the
+  HTTP host and owns the demo session; `floor_live.py` owns the live USB session. `nam_catalog.py`, `floor_*.py` and
+  `nam_*.py` are supporting modules.
 - `workbench_demo.py` serves the whole app over HTTP with an in-memory preset, no Floor and no HX Edit running:
   pages at `/` and `/focus`, JSON API under `/api/` (`/api/boot`, `/api/action`, `/api/preset`). The Electron app runs
   `workbench_demo.py --electron --live` and its `preload.js` + `bridge.js` play the `window.chrome.webview` host.
@@ -107,8 +112,8 @@ files use NUL-terminated keys: `focus_view._clean()` strips the trailing `\0`, `
 - `.gitattributes` keeps LF on `*.sh`/`*.command`/`*.yml` and CRLF on `*.bat`/`*.cmd`/`*.ps1`/`*.iss` — don't let an
   editor flip line endings on those.
 - **Offline by default.** The Workbench, the demo and the test suite run with no network and no Floor; the network is
-  only for optional downloads (TONE3000 browsing/previews, Floor art packs, the NAM training engine, build tooling).
-  Keep it that way: the catalog comes from HX Edit's local `res` folder.
+  only for optional downloads the app offers and build tooling. Keep it that way: the catalog comes from HX Edit's
+  local `res` folder.
 
 ## Finishing a change
 
