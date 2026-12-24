@@ -2,7 +2,7 @@
   "name": "hx-edit-unbound",
   "productName": "HX Edit Unbound",
   "version": "1.1.0",
-  "description": "HX Edit Unbound desktop: the Workbench editor and the live HX Edit NAM session in one self-contained Electron app.",
+  "description": "HX Edit Unbound desktop: the standalone Workbench editor in one self-contained Electron app.",
   "author": "HX Edit Unbound",
   "private": true,
   "main": "src/main.js",

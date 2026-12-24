@@ -3,7 +3,7 @@
 electron-builder's NSIS installer in frontend/dist. Run on a Windows x64 machine, like build-macos.sh on a Mac.
 
     python scripts\\build-windows.py
-    python scripts\\build-windows.py --skip-live        # extra arguments go to bundle-backend.py
+    python scripts\\build-windows.py                   # extra arguments go to bundle-backend.py
 
 Needs Node.js 22+, npm and uv (it installs the app's own Python runtime). Python 3.10+ runs this script and the
 bundler; the packaged app does not need Python: it carries the runtime inside its Resources\\backend.

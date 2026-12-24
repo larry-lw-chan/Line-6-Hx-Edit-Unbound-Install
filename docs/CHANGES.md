@@ -1,3 +1,18 @@
+# Modifications — standalone Electron app (platform layer removed)
+
+- Removed the native platform layer: `frontend/platform/` (the Windows C#/WinForms/WebView2 helpers, `NamLibrary.exe`, the
+  launchers, the macOS ObjC dylib and the Frida injection scripts) is deleted.
+- Removed the legacy HX Edit integrations with it: `start-hx-edit-nam.pyw`, `start-hx-edit-nam-macos.py` and the native
+  pane/browser drivers (`focus_view.FocusView`, `workbench.WorkbenchView`, `tone_browser*`, `tone_preview`, `nam_sidebar`,
+  `dsp_meter`, `window_frame`, `device_connection_watch`, `navigation_host`, `nav_resources`, `prepare_editor_macos`,
+  `nam_inventory_macos`). The **File → Live HX Edit NAM…** menu item and its launcher gates are gone; the Workbench is
+  the one UI on macOS and Windows.
+- `ui_assets.py` now resolves only `UI` (no `PLATFORM`); `bundle-backend.py` no longer copies a platform folder, builds
+  the Frida Gadget/TONE3000 dylib, installs frida, or accepts `--skip-live`.
+- Removed the tests for the retired native stack and its now-obsolete assertions. The standalone Workbench, live USB
+  session, NAM library and page tests remain.
+- Docs/README/AGENTS describe the standalone app; no HX Edit launch/injection path is documented.
+
 # Modifications — the GUI lives in frontend
 
 - All GUI files moved from `backend/src` to `frontend/ui`: the five HTML pages, the 18 page JS files, their images

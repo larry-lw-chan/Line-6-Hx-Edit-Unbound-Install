@@ -23,35 +23,6 @@ def js(code):
 
 
 class FloorStartupTests(unittest.TestCase):
-    def test_launcher_composes_native_profile_and_floating_browser_without_running_either(self):
-        loader = SourceFileLoader('floor_reference_launcher_test', str(ROOT / 'start-hx-edit-nam.pyw'))
-        spec = importlib.util.spec_from_loader(loader.name, loader)
-        launcher = importlib.util.module_from_spec(spec)
-        loader.exec_module(launcher)
-        device, session, script = Mock(), Mock(), Mock()
-        callbacks, message_callbacks = {}, {}
-        device.spawn.return_value = 123
-        device.attach.return_value = session
-        session.on.side_effect = lambda name, action: callbacks.__setitem__(name, action)
-        session.create_script.return_value = script
-        script.on.side_effect = lambda name, action: message_callbacks.__setitem__(name, action)
-        script.load.side_effect = lambda: message_callbacks['message']({'type': 'send', 'payload': {'type': 'ready'}}, None)
-        device.resume.side_effect = lambda _: callbacks['detached']()
-        with patch('nam_catalog.ir_parameters', return_value={}), \
-             patch('nam_catalog.sidebar_width', return_value=320), \
-             patch('nam_library.Library'), patch('tone_preview.TonePreview') as preview, \
-             patch('tone_browser.ToneBrowser') as browser:
-            preview.return_value.thread = None
-            launcher.run_editor(Path('not-a-real-editor.exe'), 'unused', device, {},
-                                floor_reference=True, tone_window='floating')
-            factory = preview.call_args.kwargs['browser_factory']
-            factory('parent', 'bounds', 'detach')
-            browser.assert_called_once_with('parent', 'bounds', 'detach', mode='floating')
-            injected = session.create_script.call_args.args[0]
-            self.assertIn('"strictPreview": true', injected)
-            self.assertIn('"lastPermanentSlot": 127', injected)
-            self.assertIn('installToneView', injected)
-        device.kill.assert_not_called()
 
     def test_native_only_never_calls_scanner(self):
         scan = Mock(side_effect=AssertionError('USB scanner must not run'))

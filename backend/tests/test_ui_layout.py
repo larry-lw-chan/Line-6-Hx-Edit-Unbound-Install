@@ -24,8 +24,10 @@ def test_backend_src_is_python_only():
     assert {path.suffix for path in files} <= {'.py', '.pyw'}
 
 
-def test_native_gui_helpers_live_in_frontend_platform():
-    assert ui_assets.PLATFORM == REPO / 'frontend' / 'platform'
-    assert (ui_assets.PLATFORM / 'windows' / 'focus_view.cs').is_file()
-    assert (ui_assets.PLATFORM / 'macos' / 'nam_macos.js').is_file()
+def test_there_is_no_native_platform_layer():
+    assert not hasattr(ui_assets, 'PLATFORM')
+    assert not (REPO / 'frontend' / 'platform').exists()
     assert not (REPO / 'backend' / 'platform').exists()
+    # the legacy HX Edit launchers and native pane drivers are gone
+    for name in ('start-hx-edit-nam.pyw', 'start-hx-edit-nam-macos.py', 'tone_browser.py', 'tone_preview.py'):
+        assert not (REPO / 'backend' / 'src' / name).exists(), name

@@ -93,12 +93,6 @@ class MenuRowTests(unittest.TestCase):
         self.assertNotIn('ff15', guards)
         self.assertNotIn('c98478', guards.replace('0x', ''))
 
-    def test_launcher_and_build_include_it_and_the_row_waits_for_it(self):
-        launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
-        self.assertIn("'window_keep.js', 'menu_row.js',", launcher)
-        self.assertIn("try { installMenuRow(); } catch (error) { send({type: 'menuRow', event: 'unavailable'", launcher)
-        self.assertIn("frame.allow_menu(payload.get('event') == 'ready')", launcher)
-        self.assertIn("script.post({'type': 'menuRow', 'payload': {'kept': handle}})", launcher)
 
 
 if __name__ == '__main__':

@@ -16,16 +16,13 @@ ROOT = Path(__file__).resolve().parents[1] / 'src'
 UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 
-
 def _view_methods(*spans):
     view = (UI / 'nam_view.js').read_text(encoding='utf-8')
     return '\n'.join(view[view.index(start):view.index(end)] for start, end in spans)
 
-
 def _run(code):
     run = subprocess.run(['node'], input=code, capture_output=True, text=True, encoding='utf-8', timeout=15)
     return run.returncode, run.stdout + run.stderr
-
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for the slot-check replay')
 class RememberedSlotIsNotProofTests(unittest.TestCase):
@@ -99,7 +96,6 @@ assert.deepEqual(requests.at(-1)?.slots,[9]);
         code_ok, output = _run(code)
         self.assertEqual(code_ok, 0, output)
 
-
 @unittest.skipUnless(shutil.which('node'), 'Node is required for the slot-check replay')
 class CheckReadsEverySlotTests(unittest.TestCase):
     def test_check_bypasses_memory_and_use_reads_only_its_slot(self):
@@ -140,56 +136,6 @@ assert.equal(automatic.inspect().fresh,false);assert.deepEqual(plans.map(p=>p.sl
         source = (UI / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
         code_ok, output = _run(source + '\n' + code)
         self.assertEqual(code_ok, 0, output)
-
-
-class RememberedSlotsInTheLibraryTests(unittest.TestCase):
-    def test_rows_say_a_slot_is_remembered_until_it_is_read_back(self):
-        import tempfile
-        from nam_library import Library
-        from nam_sidebar import sidebar_rows
-        from test_floor_inventory import wav
-        with tempfile.TemporaryDirectory() as folder:
-            capture = Path(folder, 'Crunch.nam')
-            capture.write_text('{"metadata":{"gear_type":"amp"}}')
-            library = Library(Path(folder, 'library'))
-            identity = library.add(capture)
-            converted = Path(folder, 'crunch.wav')
-            converted.write_bytes(wav())
-            content = library.register_payload(identity, converted)
-            # Shown from memory at connect: the slot number, marked as remembered, Use on Floor still offered.
-            self.assertTrue(library.set_slot_inventory({'epoch': 1, 'state': 'verified', 'entries': [[9, content]],
-                                                        'remembered': [9]}))
-            self.assertEqual(library.entries()[identity]['rememberedSlots'], [9])
-            row, = sidebar_rows(library, can_load=True)
-            self.assertEqual((row['deviceStatus'], row['verifiedSlots']), ('verified', [9]))
-            self.assertIn('Remembered', row['locationDetail'])
-            # Read back on this connection: no longer only remembered.
-            self.assertTrue(library.set_slot_inventory({'epoch': 1, 'state': 'verified', 'entries': [[9, content]],
-                                                        'verified': [[9, content]], 'remembered': []}))
-            row, = sidebar_rows(library, can_load=True)
-            self.assertEqual(row['locationDetail'], 'Capture content verified on this connection')
-            # Older senders without the field are still accepted; a malformed one is refused.
-            self.assertTrue(library.set_slot_inventory({'epoch': 2, 'state': 'verified', 'entries': [[9, content]]}))
-            self.assertFalse(library.set_slot_inventory({'epoch': 3, 'state': 'verified', 'entries': [], 'remembered': ['9']}))
-
-
-class CheckFloorSlotsMenuTests(unittest.TestCase):
-    def test_check_floor_slots_reaches_the_slot_check_from_both_menus(self):
-        from dsp_meter import DspMeter
-        import workbench
-        self.assertIn('checkSlots', DspMeter.CHOICES)
-        self.assertEqual(workbench.WorkbenchView.checked_menu('checkSlots'), 'checkSlots')
-        self.assertIn('Tuple.Create("Check Floor slots", "checkSlots")', (PLATFORM / 'NamLibrary.cs').read_text(encoding='utf-8'))
-        self.assertIn("ask('menu', 'checkSlots')", (UI / 'workbench.html').read_text(encoding='utf-8'))
-        launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
-        self.assertIn("script.post({'type': 'checkSlots', 'payload': {}})", launcher)
-        # The Workbench stays shown: Check Floor slots is not a panel of HX Edit's own screen.
-        branch = launcher[launcher.index("choice = workbench.checked_menu(value)"):]
-        self.assertLess(branch.index("elif choice == 'checkSlots'"), branch.index('elif choice:'))
-        sidebar = (UI / 'nam_sidebar.js').read_text(encoding='utf-8')
-        self.assertIn("recv('checkSlots'", sidebar)
-        self.assertIn('namView.checkAllSlots', sidebar)
-
 
 if __name__ == '__main__':
     unittest.main()

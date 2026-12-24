@@ -101,22 +101,6 @@ class ChosenPictureTests(unittest.TestCase):
 
 
 class CaptureIconPlumbingTests(unittest.TestCase):
-    def test_payload_metadata_and_sidebar_rows_carry_the_icon(self):
-        from nam_library import Library
-        from nam_sidebar import sidebar_rows
-        with tempfile.TemporaryDirectory() as folder:
-            library = Library(Path(folder))
-            capture = Path(folder) / 'source.nam'
-            capture.write_text(json.dumps({'version': '0.5.0', 'architecture': 'WaveNet', 'config': {},
-                                           'weights': [], 'metadata': {'gear_type': 'pedal'}}), encoding='utf-8')
-            try:
-                identity = library.add(capture, name='Ibanez TS9', gear='pedal')
-            except Exception as error:  # the library may refuse a weightless file; the rows test then skips
-                self.skipTest(f'library refused the fixture: {error}')
-            rows = sidebar_rows(library)
-            self.assertEqual(Path(rows[0]['icon']).name, 'green_screamer.png')
-            library._payload_index[identity] = {'payload-1'}   # as register_payload records a conversion
-            self.assertEqual(library.payload_metadata()['payload-1']['icon'], 'green_screamer')
 
     def test_library_page_shows_each_picture_once(self):
         from nam_library import render_library
@@ -138,18 +122,7 @@ class CaptureIconPlumbingTests(unittest.TestCase):
         self.assertIn("host?.postMessage('icon:' + row.id + ':' + (ident || ''))", page)
         self.assertNotIn('$iconGroups', page)
 
-    def test_escape_closes_the_picker_not_the_pane(self):
-        page = (UI / 'library_card.html').read_text(encoding='utf-8')
-        self.assertIn("host?.postMessage('dialog:open')", page)
-        self.assertIn("host?.postMessage('dialog:closed')", page)
-        self.assertIn('window.hxCloseDialog = () => askCancel ? askCancel() : closePicker()', page)   # a question first (Level), else the picker
-        pane = (PLATFORM / 'tone_browser.cs').read_text(encoding='utf-8')
-        self.assertIn('if (reason == "escape" && CloseCardDialog()) return;', pane)
-        self.assertIn('window.hxCloseDialog && window.hxCloseDialog()', pane)
 
-    def test_preview_saves_the_choice(self):
-        source = (ROOT / 'tone_preview.py').read_text(encoding='utf-8')
-        self.assertIn("self.library.set_icon(identity, value)", source)
 
     def test_prepared_editor_gets_the_pictures(self):
         from nam_catalog import add_capture_pictures
@@ -189,19 +162,6 @@ class UploadedPictureTests(unittest.TestCase):
     def tearDown(self):
         self.folder.cleanup()
 
-    def test_upload_is_kept_once_and_chosen(self):
-        first = self.library.add_picture(tiny_png())
-        self.assertRegex(first, r'^u_[0-9a-f]{16}$')
-        self.assertEqual(self.library.add_picture(tiny_png()), first)
-        self.assertEqual([p.name for p in self.library.pictures.iterdir()], [f'{first}.png'])
-        self.library.set_icon('abc', first)
-        entry = self.library.entries()['abc']
-        self.assertEqual(self.library.icon_for(entry), first)
-        self.assertTrue(self.library.picture_path(first).endswith(f'{first}.png'))
-        self.library._payload_index['abc'] = {'payload-1'}
-        self.assertEqual(self.library.payload_metadata()['payload-1']['icon'], first)
-        from nam_sidebar import sidebar_rows
-        self.assertEqual(Path(sidebar_rows(self.library)[0]['icon']).name, f'{first}.png')
 
     def test_missing_upload_falls_back_to_the_automatic_picture(self):
         ident = self.library.add_picture(tiny_png())
@@ -255,28 +215,7 @@ class UploadedPictureTests(unittest.TestCase):
                 self.library.remove_picture(builtin)
         self.assertTrue(self.library.catalog.is_file())
 
-    def test_change_icon_is_a_footer_button_and_delete_asks_first(self):
-        page = (UI / 'library_card.html').read_text(encoding='utf-8')
-        self.assertIn('<button id="changeIcon" disabled', page)
-        self.assertNotIn('icon-pick', page)   # the row picture is only a picture
-        self.assertIn("host?.postMessage('iconDelete:' + ident)", page)
-        self.assertIn('they go back to Automatic', page)
-        self.assertIn('box.append(text, yes, no)', page)
-        self.assertLess(page.index("box.className = 'confirm'"), page.index("host?.postMessage('iconDelete:' + ident)"))
-        source = (ROOT / 'tone_preview.py').read_text(encoding='utf-8')
-        self.assertIn("self.library.remove_picture(identity)", source)
 
-    def test_page_and_preview_carry_the_upload(self):
-        page = (UI / 'library_card.html').read_text(encoding='utf-8')
-        self.assertIn("host?.postMessage('iconUpload:' + row.id + ':' + base64)", page)
-        self.assertIn('createImageBitmap(file)', page)
-        self.assertIn('Upload icon', page)
-        source = (ROOT / 'tone_preview.py').read_text(encoding='utf-8')
-        self.assertIn('self.library.set_icon(identity, self.library.add_picture(picture))', source)
-        self.assertIn('base64.b64decode(value, validate=True)', source)
-        self.assertIn('render_library(entries, self.library.view_state(), self.library.pictures)', source)
-        launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
-        self.assertIn("library.publish_pictures(exe.parent / 'res' / 'icons_models')", launcher)
 
 
 if __name__ == '__main__':

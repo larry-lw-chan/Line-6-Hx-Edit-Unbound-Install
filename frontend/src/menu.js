@@ -4,9 +4,9 @@
 // running Electron.
 
 /**
- * @param {{actions: Record<string, Function>, isMac: boolean, liveSupported: boolean, devTools: boolean, appName: string}} options
+ * @param {{actions: Record<string, Function>, isMac: boolean, devTools: boolean, appName: string}} options
  */
-function buildTemplate({ actions, isMac, liveSupported, devTools, appName }) {
+function buildTemplate({ actions, isMac, devTools, appName }) {
   const item = (label, action, extra = {}) => ({ label, click: () => actions[action](), ...extra });
   const template = [];
 
@@ -39,7 +39,6 @@ function buildTemplate({ actions, isMac, liveSupported, devTools, appName }) {
       item('Export HX Unbound HLS…', 'exportHls'),
       { type: 'separator' },
       item('Reload From Helix Floor', 'reloadFloor'),
-      item('Live HX Edit NAM…', 'launchLive', { enabled: liveSupported }),
       { type: 'separator' },
       isMac ? { role: 'close' } : { role: 'quit' },
     ],

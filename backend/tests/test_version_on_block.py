@@ -60,9 +60,6 @@ class VersionOnBlockTests(unittest.TestCase):
         self.assertIn('state.versionCaptures = versionCaptures;', focus)
         self.assertIn('(state.versionCaptures || []).find(c => c.slot === block.slot)', page)
 
-    def test_hear_says_where_it_plays(self):
-        self.assertIn('device = nam_ab.default_output()', text('tone_preview.py'))
-        self.assertIn('f\'({listening["source"]}){f" through {device}" if device else ""}.\'', text('tone_preview.py'))
 
 
 if __name__ == '__main__':

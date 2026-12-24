@@ -1,12 +1,11 @@
 # HX Edit Unbound — desktop app (Electron)
 
-The desktop app: the **Workbench** editor in its own window, with the app's own menus and file dialogs, the Python
-backend beside it (`../backend`, one backend for Windows and macOS), and — on Apple Silicon — the **live HX Edit NAM**
-session. This is the repository's frontend; `../backend` is everything it runs.
+The desktop app: the **Workbench** editor in its own window, with the app's own menus and file dialogs, and the Python
+backend beside it (`../backend`, one backend for Windows and macOS). This is the repository's frontend; `../backend`
+is everything it runs.
 
-It carries a Python runtime of its own, so a player needs nothing but the app and Line 6 HX Edit 3.82. On macOS this
-app is the whole product (the installer, the live session and the key window are all inside it); Windows runs the same
-Electron app (the Workbench and the live Workbench over USB; the Apple Silicon live HX Edit NAM session is macOS only).
+It carries a Python runtime of its own, so a player needs nothing but the app and Line 6 HX Edit 3.82. The same
+Electron app runs on macOS and Windows.
 
 The Workbench is **live over USB**: the app starts its backend with `--live`, so with HX Edit closed the editor shows the
 preset that is on the Helix and writes the edits to the unit's edit buffer (`../backend/src/floor_live.py`, over
@@ -17,30 +16,28 @@ backend keeps the offline demo session and the page's banner says why.
 
 | Part | Where | What it does |
 |---|---|---|
-| Electron main process | `src/main.js` | the window, the menus, the backend child process, the live session, the TONE3000 key window |
+| Electron main process | `src/main.js` | the window, the menus, the backend child process and the TONE3000 key window |
 | Preload | `src/preload.js`, `src/bridge.js` | is the page's host: `window.chrome.webview` over the backend's HTTP API, `choose` requests to the app's dialogs |
 | Library and files | `src/library.js` | the app's dialogs and uploads/downloads: NAM captures and folders, pictures (resized to 256 px), preset JSON, HLX/HLS/HLB, captures |
 | Backend supervisor | `src/backend.js` | starts `workbench_demo.py --electron`, reads its ready line, stops it cleanly |
 | Paths and runtimes | `src/paths.js` | finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
-| Live session and key | `src/live.js` | `start-hx-edit-nam-macos.py` (Apple Silicon) and the TONE3000 key file |
+| TONE3000 key | `src/live.js` | the saved TONE3000 Publishable Key file |
 | Live Workbench over USB | `../backend/src/floor_live.py` | `workbench_demo.py --live`: the Helix's own preset in the editor (HX Edit must be closed) |
 | Pages and their pictures | `ui/` | `workbench.html`, `focus_view.html`, their JavaScript, the library/tone cards and the icon/background folders; the backend serves them from here (`../backend/src/ui_assets.py`) |
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
-| Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `frontend/ui` + `frontend/platform/<host>`, converter, live pieces (macOS) |
+| Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
 | Packager | `scripts/build-macos.sh`, `scripts/build-windows.py`, `scripts/after-pack.js` | `electron-builder` `.dmg` + `.zip` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
 
 ### `vendor/backend` (packaged as `Contents/Resources/backend`)
 
 ```
 vendor/backend/
-  runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb (+ frida on macOS,
-                     libusb-package on Windows); bin/python3.13 on macOS, python.exe on Windows
+  runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb (libusb-package on
+                     Windows); bin/python3.13 on macOS, python.exe on Windows
   src/               backend/src: the Python modules only (workbench_demo.py, focus_view.py, …)
   ui/                frontend/ui: the pages (HTML), their JavaScript and pictures
-  platform/<host>/   frontend/platform/macos or platform/windows: the host's native helpers and sources
-  lib/helix-lt-nam/  converter tools: workbench_demo.py and start-hx-edit-nam-macos.py look in lib/ (beside src/)
-  src/gadget.dylib, src/tone-browser-macos.dylib   the live HX Edit NAM session (macOS arm64)
+  lib/helix-lt-nam/  converter tools: workbench_demo.py looks in lib/ (beside src/)
   art/               optional picture pack (--with-art)
   manifest.json      what the bundle holds
 ```
@@ -57,12 +54,9 @@ In a checkout the app uses, in order:
 
 * the backend sources in `../backend` — the live Python files, always (`backend/src`); the copy inside
   `frontend/vendor/backend` is only for the packaged app (set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/vendor/backend"` to
-  run that bundled layout on purpose, which is also how the live session's `gadget.dylib` / `tone-browser-macos.dylib`
-  are picked up in a checkout);
+  run that bundled layout on purpose);
 * the GUI files in `ui/` — the pages, their JavaScript and pictures (`backend/src/ui_assets.py` finds them there, or
   `ui/` beside `src/` in the bundle);
-* the native helpers in `platform/` — the C#/ObjC sources, the Frida scripts and the committed `NamLibrary.exe`;
-  `ui_assets.PLATFORM` finds them there, or `platform/` beside `src/` in the bundle;
 * the Python in `vendor/backend/runtime` if bundled, else a `.venv` in the project or in an existing install, else
   `python3` on the PATH — each checked for `msgpack` and `Pillow`;
 * HX Edit 3.82's `res` folder (`/Applications/Line6/HX Edit.app/Contents/Resources` and the usual places); if it is
@@ -102,15 +96,15 @@ bash frontend/scripts/build-macos.sh
 It bundles the backend and its Python runtime into `frontend/vendor/backend`, then writes
 `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg` and `.zip` (the `.app` also stays in `frontend/dist/mac-<arch>/`).
 Run it on the Mac whose architecture the app is for (`arm64` on Apple Silicon, `x64` on Intel; `HX_UNBOUND_ARCH=…`
-names it explicitly). Options pass through to the bundler: `--skip-runtime`, `--skip-live`, `--with-art`.
+names it explicitly). Options pass through to the bundler: `--skip-runtime`, `--with-art`.
 
 Needs:
 
 * **macOS 11 or newer**, Node 22 or newer and npm (`npm install` happens on the first build);
 * **uv** for the Python runtime (`curl -LsSf https://astral.sh/uv/install.sh | sh`) — it installs
   python-build-standalone, the runtime the app carries;
-* Xcode command line tools (`clang`, `codesign`) for the live session's TONE3000 pane;
-* network access the first time (runtime, wheels, Frida Gadget, electron-builder's tools).
+* Xcode command line tools (`codesign`) for the ad-hoc signing step;
+* network access the first time (runtime, wheels, electron-builder's tools).
 
 Without `uv` or network, `python3 scripts/bundle-backend.py --skip-runtime` bundles the app files only; the app then
 runs on a Python already on the machine (see above) — still one window, no browser, no terminal.
@@ -129,22 +123,16 @@ player's own step for distribution.
 runs with them. When electron-builder's own ranges move to patched versions, the `overrides` block can be dropped —
 `npm audit` will say so.
 
-## The live HX Edit NAM session (Apple Silicon)
-
-**File → Live HX Edit NAM…** starts `backend/src/start-hx-edit-nam-macos.py` with the app's bundled runtime: it launches a
-private copy of HX Edit 3.82 with Frida Gadget and the TONE3000 pane.
-Needs the pieces `scripts/bundle-backend.py` builds (`src/gadget.dylib`, `src/tone-browser-macos.dylib`), HX Edit 3.82
-in `/Applications/Line6/HX Edit.app`, and an Apple Silicon Mac. The menu item is disabled (with the reason shown) where
-it cannot run; the Workbench works on every Mac, Intel included.
+## TONE3000 Publishable Key
 
 **Workbench → TONE3000 Publishable Key…** saves the key to
-`~/Library/Application Support/HX Edit NAM/tone3000-publishable-key` (the file `tone_preview.py` reads), or removes it.
-Only `t3k_pub_…` keys are accepted, and a saved key is never shown again.
+`~/Library/Application Support/HX Edit NAM/tone3000-publishable-key`, or removes it. Only `t3k_pub_…` keys are
+accepted, and a saved key is never shown again.
 
 ## Windows
 
 Windows runs this Electron app too: the same Workbench and the live Workbench over USB, with the app's own Windows
-Python runtime (x64). The Apple Silicon live HX Edit NAM session is macOS only; its menu item stays disabled here.
+Python runtime (x64).
 
 ```powershell
 cd frontend

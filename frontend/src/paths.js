@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-// The Python side's own folder (nam_library.FOLDER, tone_preview.KEY_FILE).
+// The Python side's own folder (nam_library.FOLDER, tone3000 data).
 const APP_DATA_FOLDER = 'HX Edit NAM';
 // The files HX Edit 3.82's res folder is recognised by (workbench_demo.find_resources looks for the same three).
 const RESOURCE_MARKERS = ['HelixModelDefs.bin', 'HX_ModelCatalog.bin', 'HelixControls.json'];
@@ -27,12 +27,11 @@ function bundledBackend(root = repoRoot()) {
 
 /**
  * The folder that holds the Python backend: `src/` (the app's Python modules). In the bundle `ui/` (the pages, their
- * JS and pictures) and `platform/` (the native helpers) sit beside it; in a checkout they are `frontend/ui` and
- * `frontend/platform` and `backend/src/ui_assets.py` resolves either layout. art/ sits beside it for the optional
- * picture pack; the companion checkouts (helix-lt-nam, hx-unbound-floor)
- * live in the repository's lib/ folder. In a checkout that is backend/ — the sources themselves, never the copy inside
- * frontend/vendor/backend (its runtime is used when bundled, but its src/ is a build-time copy and would go stale as
- * soon as the sources change); to run the bundled layout on purpose (the live HX Edit NAM pieces live there), point
+ * JS and pictures) sits beside it; in a checkout that folder is `frontend/ui` and `backend/src/ui_assets.py` resolves
+ * either layout. art/ sits beside it for the optional picture pack; the companion checkouts (helix-lt-nam,
+ * hx-unbound-floor) live in the repository's lib/ folder. In a checkout that is backend/ — the sources themselves,
+ * never the copy inside frontend/vendor/backend (its runtime is used when bundled, but its src/ is a build-time copy
+ * and would go stale as soon as the sources change); to run the bundled layout on purpose, point
  * HX_EDIT_UNBOUND_BACKEND at it. In the packaged app it is Contents/Resources/backend.
  */
 function backendRoot({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot(), env = process.env } = {}) {

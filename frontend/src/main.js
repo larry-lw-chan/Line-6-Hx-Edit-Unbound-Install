@@ -1,8 +1,8 @@
 'use strict';
 
 // HX Edit Unbound's desktop app (Electron): one window showing the Workbench, the app's own menus and dialogs for the
-// library's files, and the live HX Edit NAM session on Apple Silicon. The Python backend (backend/src/workbench_demo.py
-// --electron) is a child process of this one: it serves the page and its API on 127.0.0.1 and stops when this app does.
+// library's files. The Python backend (backend/src/workbench_demo.py --electron) is a child process of this one: it
+// serves the page and its API on 127.0.0.1 and stops when this app does.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -24,7 +24,6 @@ let keyWindow = null;
 let backend = null;
 let backendUrl = null;
 let library = null;
-let liveChild = null;
 let quitting = false;
 let stopping = false;
 let devTools = false;
@@ -226,47 +225,7 @@ function createWindow() {
   return window;
 }
 
-// ---- the live HX Edit NAM session (Apple Silicon) and the TONE3000 key ------------------------------------------
-
-function liveSupport() {
-  return live.support({ srcDir: paths.backendSrcDir({ packaged: app.isPackaged }) });
-}
-
-async function launchLive() {
-  if (liveChild) {
-    await dialog.showMessageBox({ type: 'info', title: APP_NAME, message: 'Live HX Edit NAM is already starting.', buttons: ['OK'] });
-    return;
-  }
-  const support = liveSupport();
-  if (!support.supported) {
-    await dialog.showMessageBox({ type: 'info', title: APP_NAME, message: 'Live HX Edit NAM is not available here', detail: support.reason, buttons: ['OK'] });
-    return;
-  }
-  const runtime = paths.resolvePython({ packaged: app.isPackaged });
-  if (!runtime.command) {
-    await dialog.showMessageBox({ type: 'error', title: APP_NAME, message: 'No Python runtime was found', detail: 'Build the app with frontend/scripts/bundle-backend.py first.', buttons: ['OK'] });
-    return;
-  }
-  const root = paths.backendRoot({ packaged: app.isPackaged });
-  log(`live session: ${runtime.command} ${support.script}`);
-  const running = live.launch({ python: runtime.command, script: support.script, cwd: root });
-  liveChild = running;
-  const startedAt = Date.now();
-  running.child.on('error', error => {
-    log(`live session could not start: ${error.message}`);
-  });
-  running.child.on('exit', (code, signal) => {
-    if (liveChild === running) liveChild = null;
-    log(`live session exited (code ${code}, signal ${signal})`);
-    if (quitting || !code) return;
-    // A failure while the session was starting (a missing piece, HX Edit not installed...) is worth a dialog; the
-    // launcher already shows its own dialogs once it is running.
-    if (Date.now() - startedAt < 4000) {
-      const detail = running.output().slice(-15).join('\n') || `exit ${code}${signal ? `, ${signal}` : ''}`;
-      dialog.showMessageBox({ type: 'error', title: APP_NAME, message: 'The live HX Edit NAM session stopped', detail });
-    }
-  });
-}
+// ---- the TONE3000 key window ------------------------------------------------------------------------------------
 
 function keyGuard(event) {
   return !!keyWindow && !keyWindow.isDestroyed() && event.sender === keyWindow.webContents;
@@ -341,7 +300,6 @@ const actions = {
   },
   nextPreset: () => clickInPage("window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({name: 'preset', value: 'next'}))"),
   reloadFloor: () => clickInPage("window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({name: 'reload'}))"),
-  launchLive: () => launchLive(),
   openDocs: () => openExternal(DOCS_URL),
   openProject: () => openExternal(PROJECT_URL),
 };
@@ -384,7 +342,6 @@ function installMenu() {
   const template = buildTemplate({
     actions,
     isMac: process.platform === 'darwin',
-    liveSupported: liveSupport().supported,
     devTools,
     appName: APP_NAME,
   });
@@ -417,7 +374,7 @@ async function onReady() {
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
     version: `Electron ${process.versions.electron}`,
-    credits: 'The Workbench editor and the live HX Edit NAM session, in one app.',
+    credits: 'The Workbench editor, in one app.',
   });
   try {
     await startBackend();
@@ -449,11 +406,6 @@ if (!gotLock) {
     if (stopping) return;
     stopping = true;
     event.preventDefault();
-    const running = liveChild;
-    liveChild = null;
-    if (running) {
-      try { running.child.kill('SIGTERM'); } catch (error) { /* gone */ }
-    }
     const finished = () => app.quit();
     if (backend) backend.stop().then(finished, finished);
     else finished();

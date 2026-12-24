@@ -28,14 +28,15 @@ npm run dist:win
 This bundles the backend with its own Windows Python runtime and writes
 `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe`. `bundle-backend.py --skip-runtime` still exists for a build
 that uses a Python already on the machine. Details and options are in [frontend/README.md](../frontend/README.md).
-The same build runs in CI (`.github/workflows/build-windows.yml`).
+The same build runs in CI (`.github/workflows/build-windows.yml`). The app is a standalone Electron app: it does not start or inject into
+HX Edit.
 
 ## What works here
 
 * **The Workbench**: the editor in its own window, offline, over HX Edit 3.82's catalog — the four layouts, the block
-  picker, the NAM library and captures, TONE3000 browsing and previews, Focus Mode (the **Editor | Focus** switch
-  opens the Focus view and comes back), Level presets, the DSP meter and the Tuner. The app's menus import NAM
-  captures and folders, Helix HLX/HLS/HLB files and preset JSON, and manage the TONE3000 Publishable Key.
+  picker, the NAM library and captures, Focus Mode (the **Editor | Focus** switch opens the Focus view and comes
+  back), the DSP meter and the Tuner. The app's menus import NAM captures and folders, Helix HLX/HLS/HLB files and
+  preset JSON, and manage the TONE3000 Publishable Key.
 * **The live Workbench over USB** — **close HX Edit first**: HX Edit holds the Helix's USB interface, and while it
   runs the app keeps its offline demo preset and the banner at the top says why. With HX Edit closed, the app opens
   the unit itself and the Workbench edits **the preset that is on the Floor**: the banner names the unit and the
@@ -47,12 +48,8 @@ The same build runs in CI (`.github/workflows/build-windows.yml`).
   Undo does not take it back). With HX Edit running or no Helix on USB the banner says why. It uses the bundled
   `pyusb` and the `libusb-package` DLL.
 * **Workbench → TONE3000 Publishable Key…** saves the key to
-  `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key` (the file `tone_preview.py` reads) or removes it. Only
+  `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key` or removes it. Only
   `t3k_pub_…` keys are accepted, and a saved key is never shown again.
-* **File → Live HX Edit NAM…** is Apple Silicon macOS only and stays disabled on Windows; the Windows app is the
-  Electron Workbench. The old script-based Windows installer (`setup.ps1` / `start.ps1` in `packaging\windows`) is
-  gone: Electron replaced it. Its older setup notes (`FLOOR-SETUP.md`, the EN/FR manuals) describe that previous
-  script-based app.
 
 ## Where things are kept
 

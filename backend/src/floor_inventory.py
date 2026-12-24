@@ -184,7 +184,7 @@ class FloorInventoryService:
 
     prepare(request) -> automaticSlotPrepared payload.
     receive(irExportObservation) -> {token,status,evidence?} when finished.
-    Only send evidence back to Frida; its final epoch/revision check authorizes
+    Only send evidence back to the page; its final epoch/revision check authorizes
     display. Do not publish Python's receipt directly as a verified mapping.
     """
     def __init__(self, root, *, clock=time.monotonic):
@@ -228,7 +228,7 @@ class FloorInventoryService:
                 if stage == 'submitted':
                     if active['submission'] is not None:
                         raise ValueError('Duplicate submission')
-                    # The worker can finish writing before Frida's submitted
+                    # The worker can finish writing before the submitted
                     # message reaches Python. Freshness was established when
                     # prepare created this unique private directory, before
                     # native dispatch; do not reject that legitimate fast path.

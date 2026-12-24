@@ -11,32 +11,24 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
                                Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules
       ui/                      frontend/ui: the Workbench and Focus pages, their JavaScript and pictures
-      platform/macos/          (macOS) frontend/platform/macos: the injected Frida scripts and the ObjC sources
-      platform/windows/        (Windows) frontend/platform/windows: the C# helpers and the launcher sources
-      lib/helix-lt-nam/        the converter tools: workbench_demo.py and start-hx-edit-nam-macos.py look in lib/
-                               (beside src/, as in a checkout's repository root)
-      src/gadget.dylib, src/tone-browser-macos.dylib   the live HX Edit NAM session (macOS arm64), when buildable
+      lib/helix-lt-nam/        the converter tools: workbench_demo.py looks in lib/ (beside src/, like the repo)
       art/                     the optional picture pack (backend/art), with --with-art
       manifest.json            what this bundle holds
 
 Usage:
     python3 frontend/scripts/bundle-backend.py                  # everything for this machine
     python3 frontend/scripts/bundle-backend.py --skip-runtime   # app files only (no uv, no network)
-    python3 frontend/scripts/bundle-backend.py --skip-live      # the Workbench only, no Frida Gadget / TONE3000 pane
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
-import hashlib
 import json
-import lzma
 import platform
 import shutil
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -46,25 +38,16 @@ BACKEND = REPO / "backend"
 
 # The Python runtime the app carries (python-build-standalone, installed with uv).
 PYTHON_VERSION = "3.13.7"
-# What workbench_demo.py and start-hx-edit-nam-macos.py import beyond the standard library. frida and pyusb are for
-# the live HX Edit NAM session; the Workbench itself needs only msgpack and Pillow.
-RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "frida==17.5.2", "pyusb==1.3.1")
-# Windows has no Frida live HX Edit NAM session (that is Apple Silicon's): the Workbench needs pyusb and the libusb
-# DLL that libusb-package brings with it for the live Workbench over USB.
+# What workbench_demo.py imports beyond the standard library. pyusb drives the live Workbench over USB.
+RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1")
+# The Windows Workbench needs pyusb and the libusb DLL that libusb-package brings with it for the live Workbench over USB.
 WINDOWS_RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "libusb-package==1.0.30.1")
-# The converter tools the app's macOS entry points use (the same set for the live session and the Workbench demo).
+# The converter tools the app's entry points use.
 CONVERTER_FILES = (
     "LICENSE", "tools/nam2ir.py", "tools/hx_ctl.py", "tools/hx_dfu_reboot.py",
     "tools/sharc/nam_lite.py", "tools/sharc/nam_pack.py", "tools/sharc/sasm.py",
     "tools/sharc/ssim.py", "tools/sharc/recips_table.json",
 )
-# The Frida Gadget the live session injects into HX Edit (release 17.5.2, checked by its checksum).
-GADGET_HASH = "2b01bde3363912641641933eda2aadaa9f1f7e3d7cc5db8260ce4d6990365e84"
-GADGET_URL = ("https://github.com/frida/frida/releases/download/17.5.2/"
-              "frida-gadget-17.5.2-macos-universal.dylib.xz")
-IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
-# The native platform folders keep their committed binaries (Windows's NamLibrary.exe).
-PLATFORM_IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", ".DS_Store")
 MANAGED = ("src", "ui", "platform", "lib", "runtime", "art")
 
 
@@ -101,17 +84,6 @@ def copy_app(output: Path) -> Path:
     target = output / "src"
     shutil.copytree(source, target, ignore=IGNORE)
     say(f"app: {target}")
-    return target
-
-
-def copy_platform(output: Path) -> Path:
-    """The host's native pieces beside src/: on macOS the scripts start-hx-edit-nam-macos.py injects into HX Edit and
-    the ObjC sources the .dylibs are built from; on Windows the C# helpers and the launcher sources."""
-    name = "windows" if sys.platform == "win32" else "macos"
-    source = FRONTEND / "platform" / name
-    target = output / "platform" / name
-    shutil.copytree(source, target, ignore=PLATFORM_IGNORE)
-    say(f"platform: {target}")
     return target
 
 
@@ -183,7 +155,7 @@ def install_runtime(output: Path, arch: str) -> Path:
         except subprocess.CalledProcessError:
             if package.startswith(("msgpack", "pillow")):
                 raise
-            warn(f"{package} could not be installed; the live HX Edit NAM session may not start.")
+            warn(f"{package} could not be installed; the live Workbench over USB may not start.")
     run(python, "-c", "import msgpack, PIL")
     say(f"runtime: {python} (Python {PYTHON_VERSION}, {arch})")
     return python
@@ -216,54 +188,6 @@ def _install_windows_runtime(output: Path, cache: Path) -> Path:
     return python
 
 
-def fetch_gadget(work: Path) -> Path:
-    """The Frida Gadget (universal dylib), cached beside the Python runtime cache."""
-    archive = FRONTEND / ".cache" / "frida-gadget.dylib.xz"
-    archive.parent.mkdir(parents=True, exist_ok=True)
-    if not archive.is_file():
-        partial = work / archive.name
-        with urllib.request.urlopen(GADGET_URL, timeout=60) as response, partial.open("wb") as handle:
-            shutil.copyfileobj(response, handle)
-        partial.replace(archive)
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if digest != GADGET_HASH:
-        raise ValueError(f"Frida Gadget checksum mismatch in {archive}")
-    universal = work / "gadget-universal.dylib"
-    with lzma.open(archive) as source, universal.open("wb") as target:
-        shutil.copyfileobj(source, target)
-    return universal
-
-
-def build_live(output: Path) -> dict:
-    """The live HX Edit NAM pieces start-hx-edit-nam-macos.py expects beside itself: the Frida Gadget thinned to arm64
-    and the TONE3000 pane. Both are optional: failing here leaves the Workbench working and the live session off."""
-    result = {"gadget": False, "toneBrowser": False}
-    if sys.platform != "darwin":
-        return result
-    source = output / "src"
-    native = output / "platform" / "macos"
-    try:
-        run("/usr/bin/clang", "-arch", "arm64", "-mmacosx-version-min=11.0", "-fobjc-arc",
-            "-framework", "Cocoa", "-framework", "WebKit", "-dynamiclib",
-            str(native / "tone_browser_macos.m"), "-o", str(source / "tone-browser-macos.dylib"))
-        run("/usr/bin/codesign", "--force", "--sign", "-", str(source / "tone-browser-macos.dylib"))
-        result["toneBrowser"] = True
-    except (OSError, subprocess.CalledProcessError) as error:
-        warn(f"tone-browser-macos.dylib was not built ({error}); the live session stays off.")
-    work = FRONTEND / ".cache" / "live"
-    work.mkdir(parents=True, exist_ok=True)
-    try:
-        universal = fetch_gadget(work)
-        run("/usr/bin/lipo", str(universal), "-thin", "arm64", "-output", str(source / "gadget.dylib"))
-        run("/usr/bin/codesign", "--force", "--sign", "-", str(source / "gadget.dylib"))
-        result["gadget"] = True
-    except Exception as error:  # noqa: BLE001 - any failure means only "no live session"
-        warn(f"gadget.dylib was not fetched ({error}); the live session stays off.")
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-    return result
-
-
 def copy_art(output: Path) -> bool:
     art = BACKEND / "art"
     if not art.is_dir():
@@ -280,8 +204,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--arch", choices=("arm64", "x64"), default=default_arch(), help="architecture of the app")
     parser.add_argument("--skip-runtime", action="store_true",
                         help="do not bundle a Python runtime (the app then uses a Python already present)")
-    parser.add_argument("--skip-live", action="store_true",
-                        help="do not build the live HX Edit NAM pieces (Frida Gadget, TONE3000 pane)")
     parser.add_argument("--with-art", action="store_true", help="also copy the optional picture pack (backend/art)")
     parser.add_argument("--firmware-checkout", type=Path, help="a helix-lt-nam checkout to take the converter from")
     args = parser.parse_args(argv)
@@ -291,10 +213,8 @@ def main(argv: list[str] | None = None) -> int:
     clean(output)
     copy_app(output)
     copy_ui(output)
-    copy_platform(output)
     converter = copy_converter(output, args.firmware_checkout)
     runtime = None if args.skip_runtime else install_runtime(output, args.arch)
-    live = {"gadget": False, "toneBrowser": False} if args.skip_live else build_live(output)
     art = copy_art(output) if args.with_art else False
     manifest = {
         "app": json.loads((FRONTEND / "package.json").read_text(encoding="utf-8"))["version"],
@@ -304,12 +224,11 @@ def main(argv: list[str] | None = None) -> int:
         "runtime": str(runtime.relative_to(output)) if runtime else None,
         "python": PYTHON_VERSION if runtime else None,
         "converter": converter,
-        "live": live,
         "art": art,
     }
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     say(f"bundle: {output}")
-    say(f"manifest: runtime={manifest['runtime']} live={live} art={art}")
+    say(f"manifest: runtime={manifest['runtime']} art={art}")
     if not runtime:
         print("No Python runtime was bundled (--skip-runtime): the app will use a Python already on this system.",
               flush=True)

@@ -34,13 +34,6 @@ def test_the_final_word_is_not_the_old_script_installer_any_more():
     assert not (BACKEND / 'src' / 'build-windows.py').exists()
 
 
-def test_the_windows_bundler_copies_the_windows_platform(monkeypatch, tmp_path):
-    module = bundler()
-    monkeypatch.setattr(module.sys, 'platform', 'win32')
-    target = module.copy_platform(tmp_path)
-    assert target == tmp_path / 'platform' / 'windows'
-    assert (target / 'focus_view.cs').is_file() and (target / 'NamLibrary.cs').is_file()
-    assert (target / 'NamLibrary.exe').is_file()          # the platform copy keeps its committed binary
 
 
 def test_the_windows_runtime_is_uvs_windows_python_with_the_usb_packages(monkeypatch, tmp_path):

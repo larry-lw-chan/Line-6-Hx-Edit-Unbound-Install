@@ -1,5 +1,4 @@
 # The packages setup.ps1 installs for the editor, plus what the tests and art scripts use (CI: .github/workflows/tests.yml)
-frida==17.5.2
 msgpack==1.2.4
 numpy
 sounddevice==0.5.6

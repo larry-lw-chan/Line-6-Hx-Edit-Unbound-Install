@@ -22,7 +22,7 @@ case "$ARCH" in
   *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
 esac
 
-# 1. The backend bundle: backend/src, the converter, the live HX Edit NAM pieces and its own Python runtime.
+# 1. The backend bundle: backend/src, frontend/ui, the converter and its own Python runtime.
 python3 "$HERE/bundle-backend.py" --arch "$ARCH" "$@"
 
 # 2. The app icon (electron-builder reads build/icon.icns; build/icon.png is the source).

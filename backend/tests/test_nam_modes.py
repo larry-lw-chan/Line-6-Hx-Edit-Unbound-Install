@@ -121,57 +121,6 @@ class FirmwareTests(unittest.TestCase):
             self.assertEqual([k for k, *_ in ask.call_args[0][3]], ['16-quick', '16-standard'])
 
 
-class ChooserWiringTests(unittest.TestCase):
-    def test_the_startup_question_sets_the_blocks_and_cancel_keeps_the_last_answer(self):
-        launcher = self.load()
-        saved = {}
-        with patch('nam_catalog.save_setting', side_effect=saved.__setitem__), \
-                patch('nam_catalog.nam_pedal', return_value=False), patch('nam_catalog.nam_layers', return_value=True):
-            with patch('nam_modes.choose_firmware', return_value='pedal') as ask:
-                self.assertEqual(launcher.ask_firmware(), 'pedal')
-                self.assertEqual(ask.call_args.args, ('layers',))      # Enter: the last answer
-            self.assertEqual(saved, {'namPedal': True, 'namLayers': True})
-            with patch('nam_modes.choose_firmware', return_value=None):
-                self.assertEqual(launcher.ask_firmware(), 'layers')
-            self.assertEqual(saved, {'namPedal': False, 'namLayers': True})
-            with patch('nam_modes.choose_firmware', return_value='plain'):
-                launcher.ask_firmware()
-            self.assertEqual(saved, {'namPedal': False, 'namLayers': False})
-
-    def load(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('launcher', Path(__file__).parents[1] / 'src' / 'start-hx-edit-nam.pyw')
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        return mod
-
-    def test_an_import_asks_only_on_the_layers_firmware_and_swaps_in_the_trained_files(self):
-        launcher = self.load()
-        files = ['C:/a/cab.wav', 'C:/a/amp.nam']
-        with patch('nam_catalog.nam_layers', return_value=False):
-            self.assertEqual(launcher.choose_and_train({'files': files, 'ask': True}, 'ws'), files)
-        with patch('nam_catalog.nam_layers', return_value=True), patch('nam_catalog.nam_pedal', return_value=True), \
-                patch('nam_modes.choose_mode', return_value='pedal') as choose, \
-                patch('nam_modes.train', return_value=['ws/amp PED.wav']):
-            self.assertEqual(launcher.choose_and_train({'files': files, 'ask': True, 'owner': 5}, 'ws'),
-                             ['C:/a/cab.wav', 'ws/amp PED.wav'])
-            self.assertEqual(choose.call_args.args, (['amp'], 5, True))
-        with patch('nam_catalog.nam_layers', return_value=True), patch('nam_catalog.nam_pedal', return_value=False), \
-                patch('nam_modes.choose_mode', return_value=None):
-            self.assertIsNone(launcher.choose_and_train({'files': files, 'ask': True}, 'ws'))
-        self.assertEqual(launcher.choose_and_train({'files': files}, 'ws'), files)       # drag and drop: no ask
-
-    def test_original_floor_trains_only_captures_without_an_embedded_a2_lite(self):
-        launcher = self.load()
-        files = ['C:/a/embedded.nam', 'C:/a/full.nam', 'C:/a/cab.wav']
-        with patch('nam_modes.contains_a2_lite', side_effect=[True, False]) as has_lite, \
-                patch('nam_modes.choose_a2_mode', return_value='a2-quick') as choose, \
-                patch('nam_modes.train', return_value=['ws/full A2.nam']) as train:
-            result = launcher.choose_and_train({'files': files, 'ask': True, 'owner': 7}, 'ws', floor_a2=True)
-        self.assertEqual(result, ['C:/a/embedded.nam', 'ws/full A2.nam', 'C:/a/cab.wav'])
-        self.assertEqual(has_lite.call_count, 2)
-        choose.assert_called_once_with(['full'], 7)
-        self.assertEqual(train.call_args.args[:3], (['C:/a/full.nam'], 'a2-quick', 'ws'))
 
 
 if __name__ == '__main__':

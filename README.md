@@ -38,9 +38,9 @@
 
 | Folder | What it is | Main Contents |
 |---|---|---|
-| [`frontend/`](frontend/) | **The Electron app** (macOS and Windows) | `src/` (main process, preload, the page's host, menus, library, live session, TONE3000 key window), `ui/` (the pages, JS and pictures), `platform/` (the native C#/ObjC helpers and Frida scripts), its node tests, `scripts/bundle-backend.py` and the macOS / Windows packagers. |
+| [`frontend/`](frontend/) | **The Electron app** (macOS and Windows) | `src/` (main process, preload, the page's host, menus, library, TONE3000 key window), `ui/` (the pages, JS and pictures), its node tests, `scripts/bundle-backend.py` and the macOS / Windows packagers. |
 | [`frontend/images/`](frontend/images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`36` screenshots + app icon). |
-| [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules only), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. The GUI pages and native helpers live in [`frontend/ui/`](frontend/ui/) and [`frontend/platform/`](frontend/platform/). |
+| [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules only), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. The GUI pages live in [`frontend/ui/`](frontend/ui/). |
 | [`docs/`](docs/) | **Documentation** | The EN &amp; FR manuals (`guide/`, PDF + HTML), `CHANGES.md`, the design notes (`FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`), the platform guides (`README-WINDOWS.md`, `README-MACOS.md`) and the screenshots. |
 | `lib/` | **Companion tools (dependencies)** | `helix-lt-nam/` (the NAM converter) and `hx-unbound-floor/` (the Floor tools), shared by both systems. |
 
@@ -84,7 +84,7 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
    ```bash
    bash frontend/scripts/build-macos.sh
    ```
-   The app carries its own Python runtime and the backend, so nothing else has to be installed. The Workbench (the editor) works on Intel and Apple Silicon; **File &rarr; Live HX Edit NAM…** (Apple Silicon) launches HX Edit with NAM and TONE3000, and **Workbench &rarr; TONE3000 Publishable Key…** manages the saved key.
+   The app carries its own Python runtime and the backend, so nothing else has to be installed. The Workbench (the editor) works on Intel and Apple Silicon, and **Workbench &rarr; TONE3000 Publishable Key…** manages the saved key.
 3. See [`docs/README-MACOS.md`](docs/README-MACOS.md) and the macOS manuals before installing:
    * English: [`docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`](docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf)
    * French (FR): [`docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`](docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf)
@@ -97,7 +97,7 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
    npm install
    npm run dist:win
    ```
-   The installer carries its own Python runtime and the backend, so nothing else has to be installed. The Workbench works on Windows x64, and so does the live Workbench over USB when HX Edit is closed. **File &rarr; Live HX Edit NAM…** is Apple Silicon-only and stays disabled on Windows.
+   The installer carries its own Python runtime and the backend, so nothing else has to be installed. The Workbench works on Windows x64, and so does the live Workbench over USB when HX Edit is closed.
 3. See [`docs/README-WINDOWS.md`](docs/README-WINDOWS.md) before installing.
 
 ---

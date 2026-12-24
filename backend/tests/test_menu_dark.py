@@ -165,12 +165,6 @@ class MenuDarkTests(unittest.TestCase):
         failed = [m for m in out['sent'] if m.get('event') == 'draw-failed']
         self.assertEqual(failed, [{'type': 'menuDark', 'event': 'draw-failed', 'where': 'row', 'error': 'gdi gone'}])
 
-    def test_launcher_and_build_include_it(self):
-        launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
-        self.assertIn("'menu_row.js', 'menu_dark.js',", launcher)
-        self.assertIn("try { installMenuDark(); } catch (error) { send({type: 'menuDark', event: 'unavailable'", launcher)
-        self.assertIn("script.post({'type': 'menuDark', 'payload': {'window': int(window) & 0xffffffff, 'on': bool(on)}})", launcher)
-        self.assertIn('frame = WindowFrame(trace=trace, on_kept=frame_kept, on_dark=frame_dark,', launcher)
 
 
 if __name__ == '__main__':

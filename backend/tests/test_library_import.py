@@ -107,38 +107,9 @@ class ImportTests(unittest.TestCase):
                 check_nam(bad)
 
 
-class SummaryTests(unittest.TestCase):
-    def setUp(self):
-        import tone_preview
-        self.summary = tone_preview.import_summary
-
-    def test_the_status_line_says_what_happened(self):
-        self.assertEqual(self.summary({'added': 136, 'same': 0, 'bad': []}),
-                         'Added 136 captures to your NAM library on this PC. Nothing was put on the Floor.')
-        self.assertEqual(self.summary({'added': 1, 'same': 2, 'bad': []}),
-                         'Added 1 capture to your NAM library on this PC. Nothing was put on the Floor. 2 were already in the library.')
-        self.assertEqual(self.summary({'added': 0, 'same': 1, 'bad': ['a.nam', 'b.nam', 'c.nam', 'd.nam']}),
-                         '1 was already in the library. 4 files could not be added (not a NAM capture): a.nam, b.nam, c.nam and 1 more.')
-        self.assertEqual(self.summary({'added': 0, 'same': 0, 'bad': []}), 'No NAM files were found to import.')
-        self.assertEqual(self.summary({'added': 2000, 'same': 0, 'bad': [], 'more': True}),
-                         'Added 2000 captures to your NAM library on this PC. Nothing was put on the Floor. That folder has more '
-                         '.nam files than one import takes: the rest were not looked at. Import its subfolders one at a time for those.')
 
 
 class PageTests(unittest.TestCase):
-    def test_the_page_and_the_preview_carry_the_import(self):
-        page = (UI / 'library_card.html').read_text(encoding='utf-8')
-        for needle in ('id="import"', 'id="importFiles" type="file" accept=".nam" multiple',
-                       'id="importFolder" type="file" webkitdirectory', 'id="dropZone"',
-                       "host?.postMessage('importNam:' + encodeURIComponent(file.name) + ':' + data)",
-                       "host?.postMessage('importDone')", 'webkitGetAsEntry', "includes('Files')",
-                       'Import your .nam files'):
-            self.assertIn(needle, page)
-        source = (ROOT / 'tone_preview.py').read_text(encoding='utf-8')
-        for needle in ("command == 'importNam'", "check_nam(data)", "source='file', notify=False",
-                       "command == 'importDone'", 'self.library.changed()'):
-            self.assertIn(needle, source)
-        self.assertIn('choose Import to add your .nam files', (PLATFORM / 'NamLibrary.cs').read_text(encoding='utf-8'))
 
     def test_the_library_page_still_renders(self):
         # library_card.html is a string.Template: a stray "$" in its script stops the whole window from rendering.

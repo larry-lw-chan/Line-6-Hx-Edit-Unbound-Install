@@ -860,43 +860,6 @@ class LevelPageTests(unittest.TestCase):
         self.assertNotIn('id="levelOpen"', page)                     # no Level… button among the library's
         self.assertIn('body.levelMode > header', page)
 
-    def test_the_browser_opens_the_level_page(self):
-        from threading import Event
-        from unittest.mock import Mock
-        from nam_library import Library
-        from tone_preview import TonePreview
-        folder = tempfile.mkdtemp()
-        di = Path(folder, 'di.wav')
-        di.write_bytes(b'RIFF')
-        browser = Mock()
-        browser.actions = Queue()
-        clicks = ['level']
-        browser.next_action = lambda: (browser.actions.get_nowait() if not browser.actions.empty()
-                                       else clicks.pop(0) if clicks else 'finish')
-        preview = TonePreview(Mock(), folder, Path(folder, 'tools', 'nam2ir.py'), Event(), Mock(),
-                              browser_factory=Mock(), library=Library(Path(folder, 'library')), level=True, level_di=di,
-                              level_files={'restore_file': Path(folder, 'r.json'), 'records_file': Path(folder, 'u.json'),
-                                           'guitar_file': Path(folder, 'guitar.json')})
-        helix = FakeHelix()
-        preview.command = lambda session, action, **data: helix.command(action, **data)
-        preview.browse(browser, 1, '')
-        sent = [call.kwargs for call in browser.send.call_args_list if call.args and call.args[0] == 'status']
-        self.assertTrue(sent[-1]['levelPage'])
-        self.assertEqual(sent[-1]['level']['current']['preset']['preset'], 30)
-        # Apply with the page's target: answered on the page, the window carries on (a name clash with
-        # browse()'s own target() once closed it: Floor PC, November 16).
-        browser.send.reset_mock()
-        clicks[:] = ['level', 'levelApply:' + json.dumps({'changes': {'30': {'1': -2.0}},
-                                                          'target': {'value': -14.0, 'metric': 'lufs'}})]
-        preview.browse(browser, 1, '')
-        sent = [call.kwargs for call in browser.send.call_args_list if call.args and call.args[0] == 'status']
-        self.assertTrue(any('has not been measured' in str(s.get('text', '')) + str(s.get('message', '')) for s in sent))
-        # Opened from the Level button: the Level page straight away, without a click.
-        browser.send.reset_mock()
-        preview.initial_level = preview.initial_library = True
-        preview.browse(browser, 1, '')
-        sent = [call.kwargs for call in browser.send.call_args_list if call.args and call.args[0] == 'status']
-        self.assertTrue(sent[-1]['levelPage'])
 
 
 if __name__ == '__main__':
