@@ -424,6 +424,32 @@ def test_a_stored_preset_is_loaded_and_read_back(live):
     assert live.state['preset']['number'] == 1
 
 
+def test_a_preset_is_chosen_by_number_or_by_its_neighbours(live):
+    # the page's list sends a number in the loaded setlist; its arrows send 'previous' / 'next' (wrapping there)
+    live.handle({'name': 'preset', 'value': 1})
+    assert live.editor.loads == [(0, 1)] and live.state['preset']['number'] == 1
+    live.handle({'name': 'preset', 'value': 'previous'})
+    assert live.state['preset']['number'] == 0
+    live.handle({'name': 'preset', 'value': 'previous'})
+    assert live.state['preset']['number'] == 1
+    live.handle({'name': 'preset', 'value': 'next'})
+    assert live.state['preset']['number'] == 0
+    # choosing the preset that is already loaded does not reload it
+    loads = list(live.editor.loads)
+    assert live.handle({'name': 'preset', 'value': 0})[0]['type'] == 'state'
+    assert live.editor.loads == loads
+    # {setlist, number} (another setlist) still works; the setlist may be left out for the loaded one
+    live.handle({'name': 'preset', 'value': {'number': 1}})
+    assert live.state['preset']['number'] == 1 and live.editor.loads[-1] == (0, 1)
+    live.handle({'name': 'preset', 'value': {'setlist': 1, 'number': 0}})
+    assert live.editor.loads[-1] == (1, 0)
+    # a bad request or a preset that is not on the unit changes nothing
+    loads = len(live.editor.loads)
+    for value in ('sideways', True, 200, {'number': 'x'}, {'setlist': 9, 'number': 0}):
+        assert live.handle({'name': 'preset', 'value': value})[0]['type'] == 'notice'
+    assert len(live.editor.loads) == loads
+
+
 def test_a_snapshot_recall_writes_its_state_into_the_grid(live):
     assert live.state['snapshot'] == 0
     messages = live.handle({'name': 'snapshot', 'value': 1})

@@ -977,13 +977,26 @@ class LiveSession(workbench_demo.DemoSession):
         return self._messages()
 
     def _live_preset(self, value):
-        """Switch the unit to a stored preset: {setlist, number}."""
-        if not isinstance(value, dict):
+        """Switch the unit to a stored preset: a number in the loaded setlist, 'previous' / 'next' (the top bar's
+        arrows, wrapping in the setlist), or {setlist, number} (a preset of another setlist)."""
+        setlist = self.current_preset.get('setlist', 0)
+        number = self.current_preset.get('preset', 0)
+        if isinstance(value, str) and value in ('previous', 'next'):
+            count = len(self.editor.preset_names(setlist))
+            if count < 1:
+                return self._notice('The unit did not send this setlist’s presets.')
+            number = (number + (1 if value == 'next' else -1)) % count
+        elif isinstance(value, dict):
+            setlist, number = value.get('setlist', setlist), value.get('number')
+        elif isinstance(value, int) and not isinstance(value, bool):
+            number = value
+        else:
             return self._notice('Invalid preset request.')
-        setlist, number = value.get('setlist', self.current_preset.get('setlist', 0)), value.get('number')
-        if isinstance(number, bool) or not isinstance(setlist, int) or not isinstance(number, int) \
-                or not 0 <= setlist < 8 or not 0 <= number < 128:
+        if isinstance(number, bool) or isinstance(setlist, bool) or not isinstance(setlist, int) \
+                or not isinstance(number, int) or not 0 <= setlist < 8 or not 0 <= number < 128:
             return self._notice('That preset is not on the unit.')
+        if (setlist, number) == (self.current_preset.get('setlist', 0), self.current_preset.get('preset', 0)):
+            return self._messages()
         self._undo_blobs.clear()
         self._redo_blobs.clear()
         self.current_preset = self.editor.load_preset(number, setlist=setlist, settle=0.8)
