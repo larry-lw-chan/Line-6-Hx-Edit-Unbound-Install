@@ -30,7 +30,7 @@ def fitter_path(converter):
     """The fitter: a pinned helix-lt-nam-fit tool set beside helix-lt-nam when the build has one (its
     helpers are newer than the converter's), else next to the converter."""
     converter = Path(converter)
-    pinned = converter.parents[2] / 'helix-lt-nam-fit' / 'tools' / FITTER if len(converter.parents) > 2 else None
+    pinned = converter.parent / 'helix-lt-nam-fit' / 'tools' / FITTER
     return pinned if pinned is not None and pinned.is_file() else converter.with_name(FITTER)
 
 

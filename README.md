@@ -42,7 +42,7 @@
 | [`frontend/images/`](frontend/images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`36` screenshots + app icon). |
 | [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules only), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. The GUI pages live in [`frontend/ui/`](frontend/ui/). |
 | [`docs/`](docs/) | **Documentation** | The EN &amp; FR manuals (`guide/`, PDF + HTML), `CHANGES.md`, the design notes (`FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`), the platform guides (`README-WINDOWS.md`, `README-MACOS.md`) and the screenshots. |
-| `lib/` | **Companion tools (dependencies)** | `helix-lt-nam/` (the NAM converter) and `hx-unbound-floor/` (the Floor tools), shared by both systems. |
+| `lib/` | **NAM converter (bundled)** | 9 files directly in `lib/`: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`. |
 
 > **Where do the built apps go?**  
 > GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Built installers (`.dmg`, `.exe`) belong in the **Releases** tab of this repository, or can be built locally from [`frontend/`](frontend/README.md) (macOS `.dmg`, Windows NSIS `.exe`).

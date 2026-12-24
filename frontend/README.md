@@ -37,7 +37,7 @@ vendor/backend/
                      Windows); bin/python3.13 on macOS, python.exe on Windows
   src/               backend/src: the Python modules only (workbench_demo.py, focus_view.py, …)
   ui/                frontend/ui: the pages (HTML), their JavaScript and pictures
-  lib/helix-lt-nam/  converter tools: workbench_demo.py looks in lib/ (beside src/)
+  lib/               the 9 bundled NAM converter files: workbench_demo.py looks in lib/ (beside src/)
   art/               optional picture pack (--with-art)
   manifest.json      what the bundle holds
 ```

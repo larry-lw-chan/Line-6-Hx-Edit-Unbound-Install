@@ -49,8 +49,8 @@ def venv_python():
 
 
 def fit_folder(converter):
-    """helix-lt-nam-fit beside the converter's checkout (converter = <parent>/helix-lt-nam/tools/nam2ir.py)."""
-    return Path(converter).resolve().parents[2] / 'helix-lt-nam-fit'
+    """helix-lt-nam-fit beside the converter (converter = lib/nam2ir.py)."""
+    return Path(converter).resolve().parent / 'helix-lt-nam-fit'
 
 
 def requirements_hash():

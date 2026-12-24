@@ -13,7 +13,7 @@ from nam_convert import convert_batch, validate_import
 from nam_inventory import is_nam_profile, require_hx_device
 
 
-CONVERTER = ROOT.parent.parent / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py'
+CONVERTER = ROOT.parent.parent / 'lib' / 'nam2ir.py'
 BASELINE = ROOT / 'build' / 'HX Edit' / 'res'
 
 
@@ -184,7 +184,7 @@ class NamTests(unittest.TestCase):
             alias = next(m for m in stereo['models\0'] if m['id\0'] == symbol)
             self.assertEqual(alias['use_subcategory\0'], mono['id\0'])
 
-    @unittest.skipUnless(CONVERTER.is_file(), 'requires the sibling helix-lt-nam checkout')
+    @unittest.skipUnless(CONVERTER.is_file(), 'requires the bundled lib/nam2ir.py')
     def test_conversion_preserves_file_names_and_wav(self):
         with tempfile.TemporaryDirectory() as temp:
             profile = Path(temp) / 'Чистый тон.NAM'

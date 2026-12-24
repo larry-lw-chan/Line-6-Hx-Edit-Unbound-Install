@@ -31,3 +31,23 @@ def test_there_is_no_native_platform_layer():
     # the legacy HX Edit launchers and native pane drivers are gone
     for name in ('start-hx-edit-nam.pyw', 'start-hx-edit-nam-macos.py', 'tone_browser.py', 'tone_preview.py'):
         assert not (REPO / 'backend' / 'src' / name).exists(), name
+
+
+def test_lib_holds_only_the_nine_flat_converter_files():
+    converter = {'LICENSE', 'hx_ctl.py', 'hx_dfu_reboot.py', 'nam2ir.py', 'nam_lite.py', 'nam_pack.py',
+                 'recips_table.json', 'sasm.py', 'ssim.py'}
+    assert {path.name for path in (REPO / 'lib').iterdir() if path.is_file()} == converter
+    assert not (REPO / 'lib' / 'helix-lt-nam').exists() and not (REPO / 'lib' / 'hx-unbound-floor').exists()
+
+
+def test_the_bundler_stages_the_converter_flat_in_lib(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('bundle_backend_flat_lib_test',
+                                                  REPO / 'frontend' / 'scripts' / 'bundle-backend.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    copied = module.copy_converter(tmp_path)
+    assert set(copied) == {'LICENSE', 'hx_ctl.py', 'hx_dfu_reboot.py', 'nam2ir.py', 'nam_lite.py', 'nam_pack.py',
+                           'recips_table.json', 'sasm.py', 'ssim.py'}
+    assert {path.name for path in (tmp_path / 'lib').iterdir()} == set(copied)
+    assert not (tmp_path / 'lib' / 'helix-lt-nam').exists()

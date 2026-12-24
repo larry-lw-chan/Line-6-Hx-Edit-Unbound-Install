@@ -115,7 +115,7 @@ def convert_batch(files, workspace, converter):
         names.add(name)
 
     if not converter.is_file():
-        raise FileNotFoundError('The neighboring helix-lt-nam checkout is missing tools/nam2ir.py.')
+        raise FileNotFoundError('The NAM converter (lib/nam2ir.py) is missing.')
 
     folder = Path(tempfile.mkdtemp(prefix='profiles-', dir=workspace))
     result = []

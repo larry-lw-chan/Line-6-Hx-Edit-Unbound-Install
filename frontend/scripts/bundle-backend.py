@@ -11,7 +11,7 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
                                Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules
       ui/                      frontend/ui: the Workbench and Focus pages, their JavaScript and pictures
-      lib/helix-lt-nam/        the converter tools: workbench_demo.py looks in lib/ (beside src/, like the repo)
+      lib/                     the 9 converter files (nam2ir.py, its helpers and recips_table.json): workbench_demo.py looks in lib/ (beside src/, like the repo)
       art/                     the optional picture pack (backend/art), with --with-art
       manifest.json            what this bundle holds
 
@@ -44,11 +44,11 @@ RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1")
 WINDOWS_RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "libusb-package==1.0.30.1")
 # The converter tools the app's entry points use.
 CONVERTER_FILES = (
-    "LICENSE", "tools/nam2ir.py", "tools/hx_ctl.py", "tools/hx_dfu_reboot.py",
-    "tools/sharc/nam_lite.py", "tools/sharc/nam_pack.py", "tools/sharc/sasm.py",
-    "tools/sharc/ssim.py", "tools/sharc/recips_table.json",
+    "LICENSE", "nam2ir.py", "hx_ctl.py", "hx_dfu_reboot.py",
+    "nam_lite.py", "nam_pack.py", "sasm.py", "ssim.py", "recips_table.json",
 )
 MANAGED = ("src", "ui", "platform", "lib", "runtime", "art")
+IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
 
 
 def default_arch() -> str:
@@ -98,27 +98,17 @@ def copy_ui(output: Path) -> Path:
     return target
 
 
-def copy_converter(output: Path, checkout: Path | None) -> list[str]:
-    choices = [folder for folder in (checkout, BACKEND / "lib" / "helix-lt-nam", REPO / "lib" / "helix-lt-nam")
-               if folder and (folder / "tools" / "nam2ir.py").is_file()]
-    if not choices:
-        raise SystemExit("helix-lt-nam (its tools/nam2ir.py) was not found; pass --firmware-checkout PATH.")
-    source = choices[0]
-    copied = []
+def copy_converter(output: Path) -> list[str]:
+    source = REPO / "lib"
+    missing = [name for name in CONVERTER_FILES if not (source / name).is_file()]
+    if missing:
+        raise SystemExit(f"the converter files are missing from {source}: {', '.join(missing)}")
+    target = output / "lib"
+    target.mkdir(parents=True, exist_ok=True)
     for name in CONVERTER_FILES:
-        origin = source / name
-        if not origin.is_file():
-            continue
-        destination = output / "lib" / "helix-lt-nam" / name
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(origin, destination)
-        copied.append(name)
-    if not copied:
-        raise SystemExit(f"helix-lt-nam at {source} holds none of the converter tools.")
-    (output / "lib" / "helix-lt-nam" / "UPSTREAM.txt").write_text(f"{source}\n", encoding="utf-8")
-    say(f"converter: {len(copied)} files from {source}")
-    return copied
-
+        shutil.copy2(source / name, target / name)
+    say(f"converter: {len(CONVERTER_FILES)} files from {source}")
+    return list(CONVERTER_FILES)
 
 def install_runtime(output: Path, arch: str) -> Path:
     uv = shutil.which("uv")
@@ -205,7 +195,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip-runtime", action="store_true",
                         help="do not bundle a Python runtime (the app then uses a Python already present)")
     parser.add_argument("--with-art", action="store_true", help="also copy the optional picture pack (backend/art)")
-    parser.add_argument("--firmware-checkout", type=Path, help="a helix-lt-nam checkout to take the converter from")
     args = parser.parse_args(argv)
 
     output = args.output.resolve()
@@ -213,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     clean(output)
     copy_app(output)
     copy_ui(output)
-    converter = copy_converter(output, args.firmware_checkout)
+    converter = copy_converter(output)
     runtime = None if args.skip_runtime else install_runtime(output, args.arch)
     art = copy_art(output) if args.with_art else False
     manifest = {

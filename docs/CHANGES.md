@@ -1,3 +1,14 @@
+# Modifications — trim lib to the 9 bundled converter files
+
+- `lib/` is flattened: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`,
+  `ssim.py`, `recips_table.json` and `LICENSE` now sit directly in `lib/`.
+- Removed the rest of the two upstream checkouts (`lib/helix-lt-nam` and `lib/hx-unbound-floor`): docs, tests, web
+  UIs, firmware research, unused tools.
+- `bundle-backend.py` copies the 9 files directly to `vendor/backend/lib` (no `helix-lt-nam/` subfolder, no
+  `UPSTREAM.txt`) and `--firmware-checkout` is gone.
+- Converter path lookups, `contains_a2_lite`, the training-tools fit-folder/fitter paths and tests now use `lib/nam2ir.py`;
+  `nam2ir.py`'s sharc import path follows the flattening.
+
 # Modifications — tag-triggered releases
 
 - `.github/workflows/release.yml` (new): pushing a `v*` tag runs it. It calls the macOS and Windows build workflows,

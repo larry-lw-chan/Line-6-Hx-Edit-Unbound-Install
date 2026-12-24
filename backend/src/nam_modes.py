@@ -149,9 +149,9 @@ def modes(pedal):
 
 
 def contains_a2_lite(path, tools_directory):
-    sharc = str(Path(tools_directory) / 'sharc')
-    if sharc not in sys.path:
-        sys.path.insert(0, sharc)
+    directory = str(Path(tools_directory))
+    if directory not in sys.path:
+        sys.path.insert(0, directory)
     import nam_pack
     try:
         weights, channels = nam_pack.load(str(path), channels=3)

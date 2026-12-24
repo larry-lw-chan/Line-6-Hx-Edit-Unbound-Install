@@ -233,7 +233,7 @@ def main(argv=None):
     ap.add_argument('--library', required=True, help="the editor's NAM library folder (catalog.json, floor-memory.json)")
     ap.add_argument('--out', default='')
     ap.add_argument('--gear-art', default='', help='a folder of bigger capture pictures (overrides floorLook.gearArt)')
-    ap.add_argument('--converter', default=str(HERE.parent.parent / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py'),
+    ap.add_argument('--converter', default=str(HERE.parent.parent / 'lib' / 'nam2ir.py'),
                     help="helix-lt-nam's tools/nam2ir.py, to match .nam captures to the Floor's slots")
     a = ap.parse_args(argv)
     import tempfile

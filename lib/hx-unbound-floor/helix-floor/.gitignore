@@ -1,9 +1,0 @@
-# firmware, captures and unpacked entries stay local
-work/
-convert/
-*.hxf
-*.l6ia
-*.bin
-*.wav
-*.nam
-floor/auto/clk_fix_orig.json

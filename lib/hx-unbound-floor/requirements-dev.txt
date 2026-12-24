@@ -1,6 +1,0 @@
-numpy
-pytest
-unicorn
-capstone
-pillow
-msgpack
