@@ -18,13 +18,13 @@ here: the in-memory demo and the test suite run without any hardware.
 | `backend/tests/` | the one pytest suite (~410 tests, pinned by the root `pyproject.toml`'s `[tool.pytest.ini_options]`) + node probes (`*_probe.cjs`), so Node must be on PATH. `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`) and the NAM training tools. |
 | `docs/` | the player docs: `README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (EN/FR manuals, PDF + HTML) and `screenshots/`. |
-| `lib/` | the 9 bundled NAM converter files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json` and `LICENSE`. `lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
+| `backend/lib/` | the 9 bundled NAM converter files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json` and `LICENSE`. `backend/lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
 
 **In the bundle `src/`, `ui/` and `lib/` sit beside each other.** The Electron bundle carries the backend at
 `Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `ui/`, `lib/`). In a checkout the
 Python is in `backend/src` and the GUI pages in `frontend/ui`; `ui_assets.UI` resolves both layouts, so read the pages
-and pictures through it (not `ROOT.parent`). The converter is `<base>/lib/nam2ir.py`, found in the backend root
-(in the bundle) or its parent (the checkout's repo root); keep that shape when you package.
+and pictures through it (not `ROOT.parent`). The converter is `backend/lib/nam2ir.py` in a checkout; the bundle stages it
+as `lib/` beside `src/`. Keep that shape when you package.
 
 ## How the app fits together
 

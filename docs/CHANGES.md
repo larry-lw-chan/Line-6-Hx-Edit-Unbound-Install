@@ -1,3 +1,10 @@
+# Modifications — converter files live in backend/lib
+
+- Moved the 9 converter files from top-level `lib/` to `backend/lib/`; there is no top-level `lib/` now.
+- `bundle-backend.py` reads them from `backend/lib/` and still stages them as `vendor/backend/lib/`; converter lookups
+  in `workbench_demo.py`, `floor_store.py`, tests and the training fit folder (`backend/lib/helix-lt-nam-fit/`,
+  gitignored) use the new path.
+
 # Modifications — trim lib to the 9 bundled converter files
 
 - `lib/` is flattened: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`,

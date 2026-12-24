@@ -374,8 +374,8 @@ class DemoSession:
                 "pendingSlots": [], "canTrain": False}
             self.demo_nam_bytes[identity] = data
 
-        converter = next((base / "lib" / "nam2ir.py" for base in (ROOT.parent, ROOT.parent.parent)
-                          if (base / "lib" / "nam2ir.py").is_file()), None)
+        converter = ROOT.parent / "lib" / "nam2ir.py"
+        converter = converter if converter.is_file() else None
         if converter is None:
             return self._library_message() + self._notice(
                 f"{name} was added to the temporary demo library. Floor conversion is unavailable: nam2ir.py is missing.")

@@ -115,7 +115,7 @@ def convert_batch(files, workspace, converter):
         names.add(name)
 
     if not converter.is_file():
-        raise FileNotFoundError('The NAM converter (lib/nam2ir.py) is missing.')
+        raise FileNotFoundError('The NAM converter (backend/lib/nam2ir.py) is missing.')
 
     folder = Path(tempfile.mkdtemp(prefix='profiles-', dir=workspace))
     result = []

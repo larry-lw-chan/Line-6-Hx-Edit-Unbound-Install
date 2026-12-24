@@ -1,6 +1,6 @@
 # Python / environments / builds
 .venv/
-/lib/helix-lt-nam-fit/        # the pinned fit tools nam_tools clones beside the converter
+/backend/lib/helix-lt-nam-fit/  # the pinned fit tools nam_tools clones beside the converter
 **/__pycache__/
 *.py[cod]
 **/build/

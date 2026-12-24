@@ -11,7 +11,8 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
                                Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules
       ui/                      frontend/ui: the Workbench and Focus pages, their JavaScript and pictures
-      lib/                     the 9 converter files (nam2ir.py, its helpers and recips_table.json): workbench_demo.py looks in lib/ (beside src/, like the repo)
+      lib/                     the 9 converter files (nam2ir.py, its helpers and recips_table.json): workbench_demo.py
+                               looks in backend/lib in a checkout, lib/ beside src/ in the bundle
       art/                     the optional picture pack (backend/art), with --with-art
       manifest.json            what this bundle holds
 
@@ -99,7 +100,7 @@ def copy_ui(output: Path) -> Path:
 
 
 def copy_converter(output: Path) -> list[str]:
-    source = REPO / "lib"
+    source = BACKEND / "lib"
     missing = [name for name in CONVERTER_FILES if not (source / name).is_file()]
     if missing:
         raise SystemExit(f"the converter files are missing from {source}: {', '.join(missing)}")

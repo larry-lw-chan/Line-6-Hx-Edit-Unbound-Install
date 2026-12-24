@@ -36,8 +36,10 @@ def test_there_is_no_native_platform_layer():
 def test_lib_holds_only_the_nine_flat_converter_files():
     converter = {'LICENSE', 'hx_ctl.py', 'hx_dfu_reboot.py', 'nam2ir.py', 'nam_lite.py', 'nam_pack.py',
                  'recips_table.json', 'sasm.py', 'ssim.py'}
-    assert {path.name for path in (REPO / 'lib').iterdir() if path.is_file()} == converter
-    assert not (REPO / 'lib' / 'helix-lt-nam').exists() and not (REPO / 'lib' / 'hx-unbound-floor').exists()
+    lib = REPO / 'backend' / 'lib'
+    assert {path.name for path in lib.iterdir() if path.is_file()} == converter
+    assert not (REPO / 'lib').exists()
+    assert not (lib / 'helix-lt-nam').exists() and not (lib / 'hx-unbound-floor').exists()
 
 
 def test_the_bundler_stages_the_converter_flat_in_lib(tmp_path):
