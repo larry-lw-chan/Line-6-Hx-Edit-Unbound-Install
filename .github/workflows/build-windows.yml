@@ -1,0 +1,68 @@
+name: Build Windows App
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: App version
+        required: true
+        default: "1.1.0"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-windows-desktop:
+    # The self-contained Electron app for Windows: the Workbench, the live Workbench over USB and the backend's own
+    # Windows Python runtime, in one NSIS installer.
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python (runs the backend bundler)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv (the bundled Python runtime)
+        uses: astral-sh/setup-uv@v6
+
+      - name: Determine version
+        id: ver
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install the desktop app's dependencies
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm version "${{ steps.ver.outputs.version }}" --no-git-tag-version --allow-same-version
+
+      - name: Run the desktop app's tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Build the desktop app (NSIS installer, bundled Windows Python runtime)
+        working-directory: frontend
+        run: python scripts/build-windows.py
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Upload the desktop app artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hx-edit-unbound-desktop-windows-${{ steps.ver.outputs.version }}
+          path: |
+            frontend/dist/HX-Edit-Unbound-*.exe
+            frontend/dist/HX-Edit-Unbound-*.blockmap

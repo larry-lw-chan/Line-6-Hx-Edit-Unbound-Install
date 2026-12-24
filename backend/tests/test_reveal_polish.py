@@ -1147,7 +1147,6 @@ class ToneTargetAlwaysTests(unittest.TestCase):
                       "say('end')", "say('save:' + t.trial + ':' + free[0])", "say('keep:' + t.trial)", "say('model:' + list.value)",
                       'img-src data:'):
             self.assertIn(words, side)
-        self.assertIn("'tone_side.html'", text('build-windows.py'))
 
     def test_t4_the_side_page_draws_the_same_states(self):
         side = text('tone_side.html')

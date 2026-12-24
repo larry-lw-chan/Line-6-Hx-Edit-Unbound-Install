@@ -2,6 +2,10 @@
 
 Updated November 26, 2026.
 
+> **Legacy — the previous script-based Windows app.** Windows now runs the Electron app: see
+> [README-WINDOWS.md](README-WINDOWS.md). This page and its `setup.ps1` / `start.ps1` commands are kept for reference
+> and no longer describe the app in this repository.
+
 ## What you need
 
 | | |

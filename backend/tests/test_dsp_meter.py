@@ -197,8 +197,6 @@ class DspMeterHostTests(unittest.TestCase):
         self.assertIn('try { installDspMeter(); } catch (error)', launcher)
         self.assertIn('meter.receive(payload)', launcher)
         self.assertIn('meter.close()', launcher)
-        build = (ROOT / 'build-windows.py').read_text(encoding='utf-8')
-        self.assertIn("'dsp_meter.py', 'dsp_meter.js'", build)
         self.assertIn('args[0]=="--dsp-meter"', (PLATFORM / 'NamLibrary.cs').read_text(encoding='utf-8'))
 
 

@@ -1041,15 +1041,10 @@ class WiringTests(unittest.TestCase):
         self.assertNotIn('writeValue', peek)
 
     def test_the_package_carries_the_page_the_script_and_the_pane(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('build_windows', ROOT / 'build-windows.py')
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        # the Electron bundle copies backend/src (and platform/<host>) whole, on both systems
         for name in ('focus_view.py', 'focus_view.js', 'focus_view.html'):
-            self.assertIn(name, module.APP_FILES)
             self.assertTrue((ROOT / name).is_file())
-        # the pane's C# source is a Windows native piece: the package copies platform/windows whole
-        self.assertEqual(module.PLATFORM, PLATFORM)
+        # the pane's C# source is a Windows native piece
         self.assertTrue((PLATFORM / 'focus_view.cs').is_file())
 
     def test_the_page_is_local_and_asks_only_for_what_the_launcher_checks(self):

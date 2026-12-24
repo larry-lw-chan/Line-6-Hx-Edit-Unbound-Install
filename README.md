@@ -38,15 +38,14 @@
 
 | Folder | What it is | Main Contents |
 |---|---|---|
-| [`frontend/`](frontend/) | **The Electron app** (macOS today, Windows on the way) | `src/` (main process, preload, the page's host, menus, library, live session, TONE3000 key window), its node tests, `scripts/bundle-backend.py` and the packager. |
+| [`frontend/`](frontend/) | **The Electron app** (macOS and Windows) | `src/` (main process, preload, the page's host, menus, library, live session, TONE3000 key window), its node tests, `scripts/bundle-backend.py` and the macOS / Windows packagers. |
 | [`frontend/images/`](frontend/images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`36` screenshots + app icon). |
 | [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules, `workbench.html`, `focus_view.html` with their JS and pictures), `platform/windows/` (the C# helpers, `NamLibrary.exe`, `prepare-hx-edit.ps1`), `platform/macos/` (the ObjC sources, the Frida scripts injected into HX Edit), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. |
-| [`packaging/windows/`](packaging/windows/) | **Windows launchers** (the script-based app) | `setup.ps1`, `start.ps1`, `demo-workbench.ps1`, `install-nam-training.ps1`: they set up and launch the Windows live app (HX Edit's own pane + the C# helpers) until the Electron app takes Windows over. |
 | [`docs/`](docs/) | **Documentation** | The EN &amp; FR manuals (`guide/`, PDF + HTML), `CHANGES.md`, the design notes (`FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`), the platform guides (`README-WINDOWS.md`, `README-MACOS.md`) and the screenshots. |
 | `lib/` | **Companion tools (dependencies)** | `helix-lt-nam/` (the NAM converter) and `hx-unbound-floor/` (the Floor tools), shared by both systems. |
 
 > **Where do the built apps go?**  
-> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Built installers (`.dmg`, `.zip`, `.exe`) belong in the **Releases** tab of this repository, or can be built locally from [`frontend/`](frontend/README.md) (macOS `.dmg`/`.zip`) and `backend/src/build-windows.py` (the Windows portable ZIP).
+> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Built installers (`.dmg`, `.zip`, `.exe`) belong in the **Releases** tab of this repository, or can be built locally from [`frontend/`](frontend/README.md) (macOS `.dmg`/`.zip`, Windows NSIS `.exe`).
 
 ---
 
@@ -90,18 +89,16 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
    * English: [`docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf`](docs/guide/HX-Edit-Unbound-Manual-macOS-EN.pdf)
    * French (FR): [`docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf`](docs/guide/HX-Edit-Unbound-Manual-macOS-FR.pdf)
 
-### 3. Windows (`packaging/windows/`) &mdash; the script-based app
-1. Install official **Line 6 HX Edit 3.82** (with Line 6 USB driver) and **Python 3.10+ 64-bit**.
-2. Set up and start it from PowerShell:
+### 3. Windows (the Electron app)
+1. Install official **Line 6 HX Edit 3.82** with its Line 6 USB driver &mdash; the app reads its model catalog.
+2. Take the app from **Releases** (`HX-Edit-Unbound-<version>-win-x64.exe`, the NSIS installer) and run it, or build it from [`frontend/`](frontend/README.md):
    ```powershell
-   cd packaging\windows
-   .\setup.ps1
-   .\start.ps1
+   cd frontend
+   npm install
+   npm run dist:win
    ```
-   *(Run `.\start.ps1 -ToneKey` anytime to manage your saved TONE3000 Publishable Key, `-Demo` for the offline Workbench, `-Safe` for the conservative profile.)*
-3. Manuals:
-  * English: [`docs/guide/HX-Edit-Unbound-Manual-EN.pdf`](docs/guide/HX-Edit-Unbound-Manual-EN.pdf)
-  * French (FR): [`docs/guide/HX-Edit-Unbound-Manual-FR.pdf`](docs/guide/HX-Edit-Unbound-Manual-FR.pdf)
+   The installer carries its own Python runtime and the backend, so nothing else has to be installed. The Workbench works on Windows x64, and so does the live Workbench over USB when HX Edit is closed. **File &rarr; Live HX Edit NAM…** is Apple Silicon-only and stays disabled on Windows.
+3. See [`docs/README-WINDOWS.md`](docs/README-WINDOWS.md) before installing.
 
 ---
 

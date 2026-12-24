@@ -12,7 +12,7 @@
     "test": "node --test test/*.test.js",
     "bundle:backend": "python3 scripts/bundle-backend.py",
     "dist:mac": "bash scripts/build-macos.sh",
-    "dist:win": "electron-builder --win"
+    "dist:win": "python scripts/build-windows.py"
   },
   "devDependencies": {
     "electron": "^45.8.2",

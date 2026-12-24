@@ -56,9 +56,9 @@ in CI (`.github/workflows/build-macos.yml`).
 * **Workbench &rarr; TONE3000 Publishable Key…** saves the key to
   `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key` (the file `tone_preview.py` reads) or removes it.
   Only `t3k_pub_…` keys are accepted, and a saved key is never shown again.
-* **Windows-only overlays** — the C# WinForms / WebView2 helpers (`backend/platform/windows/`, compiled into
-  `NamLibrary.exe`, `FocusView.exe`) and `backend/src/start-hx-edit-nam.pyw` — do not run on macOS; the script-based
-  Windows app that uses them is described in [README-WINDOWS.md](README-WINDOWS.md).
+* **The legacy Windows-only overlays** — the C# WinForms / WebView2 helpers (`backend/platform/windows/`, compiled
+  into `NamLibrary.exe`, `FocusView.exe`) and `backend/src/start-hx-edit-nam.pyw` — do not run on macOS. They belong
+  to the old script-based Windows app; Windows now runs this Electron app ([README-WINDOWS.md](README-WINDOWS.md)).
 
 ## Where things are kept
 

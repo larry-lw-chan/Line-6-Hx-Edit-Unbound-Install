@@ -235,13 +235,6 @@ class FloorSendTests(unittest.TestCase):
                 tool.assert_not_called()
         self.assertEqual(floor_send.tools_contract(self.root / 'nothing here'), 0)
 
-    def test_setup_updates_floor_tools_older_than_this_editor(self):
-        """setup.ps1 used to skip an existing hx-unbound-floor checkout: now it pulls one older than the contract."""
-        setup = (floor_send.ROOT.parent / 'packaging' / 'windows' / 'setup.ps1').read_text(encoding='utf-8')
-        self.assertIn(f'$FloorToolsContract = {floor_send.TOOLS_CONTRACT}', setup)
-        self.assertIn("(Get-FloorToolsContract) -ge $FloorToolsContract", setup)
-        self.assertIn('git -C $FloorTools pull --quiet --ff-only', setup)
-
 
 if __name__ == '__main__':
     unittest.main()

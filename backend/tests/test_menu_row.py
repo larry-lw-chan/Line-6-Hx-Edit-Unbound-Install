@@ -98,7 +98,6 @@ class MenuRowTests(unittest.TestCase):
         self.assertIn("try { installMenuRow(); } catch (error) { send({type: 'menuRow', event: 'unavailable'", launcher)
         self.assertIn("frame.allow_menu(payload.get('event') == 'ready')", launcher)
         self.assertIn("script.post({'type': 'menuRow', 'payload': {'kept': handle}})", launcher)
-        self.assertIn("'menu_row.js'", (ROOT / 'build-windows.py').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

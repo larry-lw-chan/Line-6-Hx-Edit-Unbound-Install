@@ -7,9 +7,11 @@ with a Python runtime of its own, so the packaged app is self-contained: no syst
 Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths under Contents/Resources/backend):
 
     frontend/vendor/backend/
-      runtime/                 python-build-standalone (installed with uv): bin/python3.13, lib/...
+      runtime/                 python-build-standalone (installed with uv): bin/python3.13 on macOS, python.exe on
+                               Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules, workbench.html, its page modules and pictures
-      platform/macos/          backend/platform/macos: the injected Frida scripts and the ObjC sources
+      platform/macos/          (macOS) backend/platform/macos: the injected Frida scripts and the ObjC sources
+      platform/windows/        (Windows) backend/platform/windows: the C# helpers and the launcher sources
       lib/helix-lt-nam/        the converter tools: workbench_demo.py and start-hx-edit-nam-macos.py look in lib/
                                (beside src/, as in a checkout's repository root)
       src/gadget.dylib, src/tone-browser-macos.dylib   the live HX Edit NAM session (macOS arm64), when buildable
@@ -17,7 +19,7 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
       manifest.json            what this bundle holds
 
 Usage:
-    python3 frontend/scripts/bundle-backend.py                  # everything for this Mac
+    python3 frontend/scripts/bundle-backend.py                  # everything for this machine
     python3 frontend/scripts/bundle-backend.py --skip-runtime   # app files only (no uv, no network)
     python3 frontend/scripts/bundle-backend.py --skip-live      # the Workbench only, no Frida Gadget / TONE3000 pane
 """
@@ -46,6 +48,9 @@ PYTHON_VERSION = "3.13.7"
 # What workbench_demo.py and start-hx-edit-nam-macos.py import beyond the standard library. frida and pyusb are for
 # the live HX Edit NAM session; the Workbench itself needs only msgpack and Pillow.
 RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "frida==17.5.2", "pyusb==1.3.1")
+# Windows has no Frida live HX Edit NAM session (that is Apple Silicon's): the Workbench needs pyusb and the libusb
+# DLL that libusb-package brings with it for the live Workbench over USB.
+WINDOWS_RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "pyusb==1.3.1", "libusb-package==1.0.30.1")
 # The converter tools the app's macOS entry points use (the same set for the live session and the Workbench demo).
 CONVERTER_FILES = (
     "LICENSE", "tools/nam2ir.py", "tools/hx_ctl.py", "tools/hx_dfu_reboot.py",
@@ -57,6 +62,8 @@ GADGET_HASH = "2b01bde3363912641641933eda2aadaa9f1f7e3d7cc5db8260ce4d6990365e84"
 GADGET_URL = ("https://github.com/frida/frida/releases/download/17.5.2/"
               "frida-gadget-17.5.2-macos-universal.dylib.xz")
 IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
+# The native platform folders keep their committed binaries (Windows's NamLibrary.exe).
+PLATFORM_IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", ".DS_Store")
 MANAGED = ("src", "platform", "lib", "runtime", "art")
 
 
@@ -97,11 +104,12 @@ def copy_app(output: Path) -> Path:
 
 
 def copy_platform(output: Path) -> Path:
-    """The macOS native pieces beside src/: the scripts start-hx-edit-nam-macos.py injects into HX Edit and the ObjC
-    sources the .dylibs are built from."""
-    source = BACKEND / "platform" / "macos"
-    target = output / "platform" / "macos"
-    shutil.copytree(source, target, ignore=IGNORE)
+    """The host's native pieces beside src/: on macOS the scripts start-hx-edit-nam-macos.py injects into HX Edit and
+    the ObjC sources the .dylibs are built from; on Windows the C# helpers and the launcher sources."""
+    name = "windows" if sys.platform == "win32" else "macos"
+    source = BACKEND / "platform" / name
+    target = output / "platform" / name
+    shutil.copytree(source, target, ignore=PLATFORM_IGNORE)
     say(f"platform: {target}")
     return target
 
@@ -134,14 +142,18 @@ def install_runtime(output: Path, arch: str) -> Path:
         raise SystemExit("uv was not found: it installs the self-contained Python runtime.\n"
                          "Install it (curl -LsSf https://astral.sh/uv/install.sh | sh) or pass --skip-runtime to bundle\n"
                          "the app files only (the app then runs on a Python already in the checkout or on PATH).")
-    if sys.platform != "darwin":
-        raise SystemExit("bundle-backend.py builds a macOS runtime; use --skip-runtime on other systems.")
+    if sys.platform not in ("darwin", "win32"):
+        raise SystemExit("bundle-backend.py builds a macOS or Windows runtime; use --skip-runtime on other systems.")
     host = "arm64" if default_arch() == "arm64" else "x64"
     if arch != host:
-        raise SystemExit(f"uv installs a runtime for this Mac ({host}); build the {arch} app on a {arch} Mac.")
+        raise SystemExit(f"uv installs a runtime for this machine ({host}); build the {arch} app on a {arch} machine.")
+    if sys.platform == "win32" and host != "x64":
+        raise SystemExit("The Windows build is x64 only (electron-builder --win --x64).")
     cache = FRONTEND / ".cache" / "python"
     cache.mkdir(parents=True, exist_ok=True)
     run(uv, "python", "install", PYTHON_VERSION, "--install-dir", str(cache))
+    if sys.platform == "win32":
+        return _install_windows_runtime(output, cache)
     machine = "aarch64" if host == "arm64" else "x86_64"
     source = cache / f"cpython-{PYTHON_VERSION}-macos-{machine}-none"
     if not source.is_dir():
@@ -162,6 +174,33 @@ def install_runtime(output: Path, arch: str) -> Path:
             warn(f"{package} could not be installed; the live HX Edit NAM session may not start.")
     run(python, "-c", "import msgpack, PIL")
     say(f"runtime: {python} (Python {PYTHON_VERSION}, {arch})")
+    return python
+
+
+def _install_windows_runtime(output: Path, cache: Path) -> Path:
+    """uv's Windows Python (python.exe, python313.dll, DLLs/, Lib/) as the app's own runtime, with the Workbench's
+    packages. The Windows bundle is x64: uv's install folder is cpython-<version>-windows-x86_64-none."""
+    source = cache / f"cpython-{PYTHON_VERSION}-windows-x86_64-none"
+    if not source.is_dir():
+        source = next((path for path in sorted(cache.iterdir())
+                       if path.is_dir() and path.name.startswith(f"cpython-{PYTHON_VERSION}-windows-")), None)
+    if source is None:
+        raise SystemExit(f"The uv Windows runtime was not found under {cache}.")
+    runtime = output / "runtime"
+    shutil.copytree(source, runtime, symlinks=True)
+    python = runtime / "python.exe"
+    if not python.is_file():
+        raise SystemExit(f"The uv Windows runtime has no python.exe ({source}).")
+    for package in WINDOWS_RUNTIME_PACKAGES:
+        try:
+            run(python, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary=:all:", "--retries", "0",
+                "--no-compile", package)
+        except subprocess.CalledProcessError:
+            if package.startswith(("msgpack", "pillow")):
+                raise
+            warn(f"{package} could not be installed; the live Workbench over USB may not start.")
+    run(python, "-c", "import msgpack, PIL, usb, libusb_package")
+    say(f"runtime: {python} (Python {PYTHON_VERSION}, x64)")
     return python
 
 

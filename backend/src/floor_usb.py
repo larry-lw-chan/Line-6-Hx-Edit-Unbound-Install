@@ -15,6 +15,7 @@ blob. This module only moves bytes.
 from __future__ import annotations
 
 import struct
+import sys
 import threading
 import time
 
@@ -361,9 +362,17 @@ class Channel:
 # ---- the USB link ------------------------------------------------------------------------------------------------
 
 def libusb_library(resources=None):
-    """HX Edit's own libusb (macOS: Contents/MacOS/libusb-1.0.0.dylib, beside the res folder), or None."""
+    """The libusb to use: on Windows the DLL libusb_package brings (pyusb needs a libusb there), on macOS HX Edit's
+    own (Contents/MacOS/libusb-1.0.0.dylib, beside the res folder). None when there is none."""
     from pathlib import Path
 
+    if sys.platform == 'win32':
+        try:
+            import libusb_package
+            library = libusb_package.get_library_path()
+        except Exception:                      # (not installed: no live Workbench over USB, the demo still works)
+            return None
+        return Path(library) if library else None
     if not resources:
         return None
     candidate = Path(resources).resolve().parent / 'MacOS' / LIBUSB_NAME

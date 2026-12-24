@@ -1,132 +1,67 @@
-# HX Edit Unbound
+# HX Edit Unbound on Windows
 
-**Part of [HX Unbound](https://github.com/Suddl3/hx-unbound).** HX Edit Unbound is Line 6's own HX Edit for the Helix Floor with a modern editor built over it: the **Workbench**. It adds a NAM capture library with gear pictures, TONE3000 browsing and previews (with built-in `TONE3000 key` management), Focus Mode, Level presets, a DSP meter and a built-in Tuner. It is made for [HX Unbound Floor firmware](https://github.com/Suddl3/hx-unbound-floor).
+The Windows app is the same Electron desktop app as the macOS one: the **Workbench** editor in its own window, with
+the app's menus and file dialogs, the Python backend beside it and its own Python runtime. Nothing else is needed
+except Line 6 HX Edit 3.82.
 
-![HX Edit Unbound: the Workbench with the block picker open on NAM captures](screenshots/picker-showcase.png)
-<p align="center"><em>The Workbench on a full preset, picking a NAM capture for a new block.</em></p>
+## Install
 
-> **A test build.** Windows only. It has run on one Helix Floor with HX Unbound Floor firmware. Not tested: stock Floor firmware, the NAM Pedal firmware, other Helix units. [What has run on a Floor](FLOOR-WORKFLOW.md#status-november-26).
+1. Install official **Line 6 HX Edit 3.82** (with its Line 6 USB driver) in its usual folder
+   (`C:\Program Files (x86)\Line6\HX Edit`).
+2. Take `HX-Edit-Unbound-<version>-win-x64.exe` (the NSIS installer) from the **Releases** tab and run it. A build
+   without a code-signing certificate may show Windows' "protected your PC" prompt: **More info → Run anyway**.
+3. Start **HX Edit Unbound** from the Start menu.
 
-## Get started
+The first launch looks for HX Edit 3.82's `res` folder by itself (`C:\Program Files (x86)\Line6\HX Edit\res` or
+`%ProgramFiles%\Line6\HX Edit\res`); if it is somewhere else the app asks once and remembers it.
 
-You need: Windows 10 or 11 (64-bit), the official **HX Edit 3.82** installed in its usual folder, **Python 3.10 or newer** (64-bit) and **Git**. A Helix Floor with [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware for the NAM features.
+### Build the app from a checkout
+
+On Windows x64 with Node.js 22+, npm, uv and Python 3.10+ (which runs the bundler):
 
 ```powershell
-git clone https://github.com/Suddl3/hx-edit-unbound.git
-cd hx-edit-unbound\packaging\windows
-.\setup.ps1
-.\start.ps1
+cd frontend
+npm install
+npm run dist:win
 ```
 
-`setup.ps1` runs once (about a minute): it checks what you have, fetches the converter, makes the Python environment, offers the sharper gear pictures (about 210 MB) and asks for your TONE3000 key. Run it again any time; it skips what is done. From then on, `.\start.ps1` starts the full HX Edit Unbound profile with its model artwork, Navigation, NAM categories, Focus Mode, TONE3000 and Workbench. Use `.\start.ps1 -Safe` for the conservative profile without experimental navigation hooks, or `.\start.ps1 -ToneKey` to manage your saved TONE3000 Publishable Key. Close any other HX Edit first.
+This bundles the backend with its own Windows Python runtime and writes
+`frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe`. `bundle-backend.py --skip-runtime` still exists for a build
+that uses a Python already on the machine. Details and options are in [frontend/README.md](../frontend/README.md).
+The same build runs in CI (`.github/workflows/build-windows.yml`).
 
-If Windows says scripts are disabled, run them this way instead: `powershell -ExecutionPolicy Bypass -File .\setup.ps1` (and the same for `start.ps1`).
+## What works here
 
-More: [Setup in detail](FLOOR-SETUP.md), including updating an existing clone and the TONE3000 key.
+* **The Workbench**: the editor in its own window, offline, over HX Edit 3.82's catalog — the four layouts, the block
+  picker, the NAM library and captures, TONE3000 browsing and previews, Focus Mode (the **Editor | Focus** switch
+  opens the Focus view and comes back), Level presets, the DSP meter and the Tuner. The app's menus import NAM
+  captures and folders, Helix HLX/HLS/HLB files and preset JSON, and manage the TONE3000 Publishable Key.
+* **The live Workbench over USB** — **close HX Edit first**: HX Edit holds the Helix's USB interface, and while it
+  runs the app keeps its offline demo preset and the banner at the top says why. With HX Edit closed, the app opens
+  the unit itself and the Workbench edits **the preset that is on the Floor**: the banner names the unit and the
+  preset (`LIVE · Helix Floor · setlist 1 preset 1 · US Double Nrm`), the chain, the block names and every knob value
+  come from the unit's edit buffer, and a change goes straight to the Floor's sound (the edit buffer, never its stored
+  presets). The live session does parameter values, bypass, Mono/Stereo versions, a block's model, add/remove/move,
+  tempo, snapshots, the routing ends, preset loading, undo/redo and **File → Reload From Helix Floor**. With HX Edit
+  running or no Helix on USB the banner says why. It uses the bundled `pyusb` and the `libusb-package` DLL.
+* **Workbench → TONE3000 Publishable Key…** saves the key to
+  `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key` (the file `tone_preview.py` reads) or removes it. Only
+  `t3k_pub_…` keys are accepted, and a saved key is never shown again.
+* **File → Live HX Edit NAM…** is Apple Silicon macOS only and stays disabled on Windows; the Windows app is the
+  Electron Workbench. The old script-based Windows installer (`setup.ps1` / `start.ps1` in `packaging\windows`) is
+  gone: Electron replaced it. Its older setup notes (`FLOOR-SETUP.md`, the EN/FR manuals) describe that previous
+  script-based app.
 
-## Packaging the Windows app
+## Where things are kept
 
-The script-based live app above is the Windows installer today: `setup.ps1` and `start.ps1` in
-`packaging\windows\`. A self-contained portable ZIP is built by `backend/src/build-windows.py <version>` on Windows
-(it embeds its own Python runtime and the C# helpers). The Electron app in [`frontend/`](../frontend/README.md) is the
-planned single interface for both systems; its Windows build is not finished yet (no bundled Windows Python runtime,
-and the live HX Edit session is macOS-only there so far).
+* `%APPDATA%\HX Edit Unbound\` — the app's own `desktop.json` (saved `res` folder) and `logs\desktop.log`.
+* `%LOCALAPPDATA%\HX Edit NAM\` — the Python side's data (settings, library, TONE3000 key), the same folder the old
+  script-based app used.
 
-## Four layouts
+## More
 
-Pick one from the menu at the top left; the editor opens in the one you used last.
-
-![The Workbench, labeled: 1 layouts, 2 presets, 3 snapshots, 4 undo and redo, 5 Editor or Focus Mode, 6 tools, 7 the signal chain, 8 the selected block, 9 its controls](screenshots/workbench-labeled.png)
-<p align="center"><em>The Workbench, labeled: tools on the left, the chain across the top, the selected block and its controls below.</em></p>
-
-<p align="center"><img src="screenshots/layout-switcher.png" alt="The layout menu" width="560"></p>
-<p align="center"><em>The layout menu, top left: four ways to see the same preset.</em></p>
-
-| | |
-|---|---|
-| **Workbench** (the default): a rail of tools, the chain large, the selected block's controls underneath. | ![Workbench](screenshots/layout-workbench.png) |
-| **Classic+**: HX Edit's own arrangement in the new look, with the preset list on the left and the model list beside the controls. | ![Classic+](screenshots/layout-classic-plus.png) |
-| **Rig on stage**: your gear standing in a scene, as Focus Mode shows it, with the controls docked below (here in space). | ![Rig on stage](screenshots/layout-stage.jpg) |
-| **Classic**: HX Edit exactly as Line 6 made it, with HX Unbound's menu and the TONE3000 button. | ![Classic](screenshots/layout-classic.png) |
-
-![Rig on stage in the desert scene](screenshots/stage-desert.jpg)
-<p align="center"><em>Rig on stage with a full preset, in the Desert Dusk scene.</em></p>
-
-Everything changes the real preset as HX Edit's own controls do, and Undo works the same way.
-
-## What it adds
-
-### Picking models and captures
-
-**Change model** opens one list of every model, with your **NAM captures** as their own category. A click lines a model up on the card ("Replace with …"), a double-click or Enter puts it on the block; after "+", one click adds it. Inputs and outputs have their own chooser.
-
-![The block picker](screenshots/picker.png)
-<p align="center"><em>The block picker with your NAM captures as their own category, sorted by kind.</em></p>
-
-### Real gear names
-
-Off by default. In the HX Unbound menu, **Real gear names** shows amps and effects by the gear they model ("A30 Fawn Brt" becomes "Vox AC30 Fawn B"), with the same list HX Unbound Floor firmware can use on the unit (`src/real_names.csv`). It applies the next time you start the editor and changes only the names the editor shows: presets are not touched. Your own `custom-names.csv` (columns `internal`, `real_name`) still wins for the models it lists.
-
-### Your NAM captures, with pictures
-
-The **Library** holds every capture you have, on the Floor or only on this PC: a gear picture for each, sorted into amps, amp + cab, pedals and more, marked guitar or bass. Put one on the Floor, preview it on the selected NAM block, import `.nam` files, or see what is in each of the Floor's 128 slots.
-
-![The NAM library](screenshots/library.png)
-<p align="center"><em>The NAM library: every capture with its gear picture, which slot it is in, and what it is.</em></p>
-
-### TONE3000
-
-Browse [TONE3000](https://www.tone3000.com) inside the editor. Click a tone to hear it on a NAM block of the preset ("Plays on" shows which one; click another to move it), then **Load on Floor** or **Keep on this PC**. Nothing changes for good until you say so: the block gets its own capture back when the preview ends. Pop it out into its own window and keep editing while it plays.
-
-![TONE3000](screenshots/tone3000.png)
-<p align="center"><em>TONE3000 inside the editor: a tone playing on the Deluxe Reverb block, with Load on Floor one click away.</em></p>
-
-A preview borrows **User IR slot 128**: do not keep an IR of your own there.
-
-### Focus Mode
-
-**Focus** shows the selected block large, standing in its scene, with its own knobs and switches; **Editor** goes back. It is modelled on the Floor's own Focus View (savedadodo's work in HX Unbound Floor), and a small frame shows what the Floor draws for the same block. **Floor look** sets the scenes and pictures.
-
-![Focus Mode](screenshots/focus-mode.jpg)
-<p align="center"><em>Focus Mode: one block, large, in its scene (here Neon Rain), with its own knobs.</em></p>
-
-### Level presets
-
-**Levels** brings presets and snapshots to one output level. It plays two seconds of your own recorded playing through each snapshot over USB (nothing comes out of your amp), measures them and suggests a change to the output level only. Nothing changes until you Apply, and Undo takes it back.
-
-Levels leaves alone any preset it cannot measure silently or change safely: one whose lane B has an output of its own, or whose output Level is on an expression pedal, MIDI or another controller (Snapshots is fine). Measurements belong to the setlist they were made in, and Cancel stops Apply or Undo before the next preset.
-
-![Level presets](screenshots/levels.png)
-<p align="center"><em>Level presets after a scan: each snapshot measured, with the change it suggests.</em></p>
-
-### And more
-
-The **DSP meter** shows how full each DSP is, as the Floor reports it, and a NAM block is only added where there is room. The **Tuner** button in the top bar listens to your Helix USB audio input, and **TONE3000 key** in the layout menu or TONE3000 pane lets you manage your saved publishable key. HX Edit's window is titled **HX Edit Unbound** with its own icon, so it is easy to tell apart from a stock HX Edit. In Classic, some of HX Edit's own controls work a little differently: see [how Classic differs from stock HX Edit](FLOOR-WORKFLOW.md#how-classic-differs-from-stock-hx-edit). The full list is in [what's new](CHANGES.md).
-
-## Firmware
-
-| Needs HX Unbound Floor firmware | Should work on stock firmware (not tested) |
-|---|---|
-| Anything with a NAM block: the NAM library and its slots, TONE3000 previews and loads, NAM captures in the picker, the capture pictures on the Floor | The four layouts, editing stock blocks, Focus Mode, Level presets, the DSP meter |
-
-On a stock Floor, do not add a NAM block: the stock firmware has none. Your captures, recordings and settings stay on this PC in `%LOCALAPPDATA%\HX Edit NAM`. Nothing here changes the Floor's firmware; for that, see [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor).
-
-## Documents
-
-- [Setup in detail](FLOOR-SETUP.md)
-- [What's new](CHANGES.md)
-- [Workflow and test status](FLOOR-WORKFLOW.md): what each action does and what has run on a Floor.
-- [Product vision and roadmap](PRODUCT-VISION.md)
-- [Firmware/editor compatibility](https://github.com/Suddl3/hx-unbound-floor/blob/main/EDITOR.md)
-
-## Credits
-
-- **nocaseguy** ([hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite)): his work putting Neural Amp Modeler (NAM A2 Lite) into stock Line 6 firmware, so NAM captures run on the HX Stomp, HX Stomp XL and HX Effects' own DSP, is what started HX Unbound and this editor.
-- **savedadodo** (HX Unbound Floor): the firmware, the Floor's Focus View that Focus Mode and Rig on stage are modelled on, and the reviews of this editor.
-- **Andrei Eronin** ([andreidevs/hx-edit-nam](https://github.com/andreidevs/hx-edit-nam)): HX Edit Unbound began as a fork of his project, which first brought TONE3000 and NAM captures into HX Edit. His commits are kept in this repository's history; his README is preserved in [README_UPSTREAM.md](README_UPSTREAM.md). The converter comes from his [helix-lt-nam](https://github.com/andreidevs/helix-lt-nam).
-- [Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler) by Steven Atkinson. Level presets can use NAM's standard reamp file as a test signal when you already have it; it is not distributed here.
-- Thanks to the HX Unbound community on Discord for testing and reports, among them Pesketron.
-
-The gear pictures and scenes are **AI-generated**, made for this project.
-
-The TONE3000 name and wordmark belong to TONE3000 and are used only to identify and open their service. HX Edit, Helix and Line 6 are trademarks of Yamaha Guitar Group; this project is not affiliated with them. Stock HX Edit, firmware, personal captures and credentials are not distributed here.
+* [What's new](CHANGES.md)
+* [Workflow and test status](FLOOR-WORKFLOW.md)
+* [Product vision and roadmap](PRODUCT-VISION.md)
+* [Frontend: the Electron app and its builds](../frontend/README.md)
+* [Setup notes for the previous script-based Windows app](FLOOR-SETUP.md) (kept for reference)

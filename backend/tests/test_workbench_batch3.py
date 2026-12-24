@@ -304,7 +304,6 @@ class SetlistTests(unittest.TestCase):
         self.assertIn("'setlist': view.checked_look}[name]", source)
         # ("look" is the Floor look's own request, handled before these: the setlist's is "setlist")
         self.assertNotIn("'look': view.checked_look", source)
-        self.assertIn("'setlists.js'", (ROOT / 'build-windows.py').read_text(encoding='utf-8'))
 
     @unittest.skipUnless(NODE, 'node is not installed')
     def test_hx_edits_list_is_asked_back_at_once_on_a_way_out_and_then_retried_without_a_state_message(self):

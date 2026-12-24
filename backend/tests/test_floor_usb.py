@@ -278,3 +278,15 @@ def test_a_busy_interface_says_to_close_hx_edit():
                            dispose_resources=lambda dev: None)
     with pytest.raises(usb.FloorUsbError, match='Close HX Edit'):
         usb.UsbLink(resources=None, usb=(FakeUsbCore([device]), util, None))
+
+
+def test_on_windows_the_libusb_is_the_one_libusb_package_brings(monkeypatch, tmp_path):
+    dll = tmp_path / 'libusb-1.0.dll'
+    dll.write_bytes(b'')
+    package = SimpleNamespace(get_library_path=lambda: dll)
+    monkeypatch.setitem(__import__('sys').modules, 'libusb_package', package)
+    monkeypatch.setattr(usb.sys, 'platform', 'win32')
+    assert usb.libusb_library(resources=None) == dll
+    # without the package (or its DLL) there is no libusb: the live Workbench falls back to the demo
+    monkeypatch.setitem(__import__('sys').modules, 'libusb_package', None)
+    assert usb.libusb_library(resources=None) is None

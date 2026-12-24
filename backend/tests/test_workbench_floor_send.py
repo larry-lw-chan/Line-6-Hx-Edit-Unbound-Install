@@ -1226,7 +1226,6 @@ class WiringTests(unittest.TestCase):
         for asked in ("host?.postMessage('floorCheck')", "host?.postMessage('floorUse:' + more.choice)", "host?.postMessage('floorSend')",
                       "host?.postMessage('floorApply')", "host?.postMessage('artGet:' + more.variant)"):
             self.assertIn(asked, card)
-        self.assertIn("'floor_packs.js'", (ROOT / 'build-windows.py').read_text(encoding='utf-8'))
         # the old strip is gone everywhere
         self.assertFalse((ROOT / 'floor_strip.js').exists())
         for text in (workbench_page, focus_page, card, page):

@@ -1,5 +1,5 @@
 """A new user's setup from scratch (install check 2026-11-25): the TONE3000 window's icon without a prepared editor
-copy, one launch with everything on, the saved TONE3000 key, the Workbench on a first launch, setup.ps1 / start.ps1."""
+copy, one launch with everything on, the saved TONE3000 key, the Workbench on a first launch."""
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -12,7 +12,6 @@ from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]                  # backend/
 ROOT = REPO / 'src'
-PACKAGING = REPO.parent / 'packaging' / 'windows'          # the installer's scripts, Inno Setup file and README
 sys.path.insert(0, str(ROOT))
 
 import tone_browser  # noqa: E402
@@ -111,67 +110,6 @@ class FirstLaunchTests(unittest.TestCase):
         # the source launch and the trial build's launch (launch_navigation.py -> run_editor) both ask setting_on
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn('workbench_start = setting_on(nam_catalog.load_settings())', launcher)
-
-
-class ScriptTests(unittest.TestCase):
-    """I5: setup.ps1 and start.ps1, the dev launchers of the script-based Windows app (packaging/windows/)."""
-
-    def test_setup_checks_and_installs_what_the_docs_name(self):
-        setup = (PACKAGING / 'setup.ps1').read_text(encoding='utf-8')
-        self.assertTrue(setup.isascii())
-        from nam_catalog import EXE_HASH
-        self.assertIn(f"$HxEditHash = '{EXE_HASH}'", setup)
-        self.assertIn("$ConverterCommit = 'c94834768546393420692794fdbb27c9cc31d718'", setup)
-        self.assertIn("$Packages = @('frida==17.5.2', 'msgpack==1.2.4', 'numpy', 'pillow==13.0.0', 'sounddevice==0.5.6', "
-                      "'soundfile==0.14.0',\n              'pyusb==1.3.1', 'libusb-package==1.0.30.1')", setup)
-        self.assertIn(r"'helix-floor\floor\auto\floor_look.py'", setup)       # Send to Floor's tools, next to this folder
-        self.assertIn("[string]$ArtTag = 'gear-art-2026-11-22'", setup)
-        self.assertIn("$ArtPacks = @('helix-gear-art', 'nam-gear-art', 'focus-backgrounds')", setup)
-        self.assertIn("$KeyFile = Join-Path $SettingsFolder 'tone3000-publishable-key'", setup)
-        self.assertIn("return $value -match '^t3k_pub_\\S+$'", setup)
-        self.assertIn("$Converter = Join-Path $LibDir 'helix-lt-nam'", setup)
-        launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
-        self.assertIn("base / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)", launcher)
-        self.assertIn("PACK = ROOT.parent / 'art'", (ROOT / 'focus_view.py').read_text(encoding='utf-8'))
-        self.assertIn('.venv/', (REPO.parent / '.gitignore').read_text(encoding='utf-8'))
-        # (Windows PowerShell 5.1 with 'Stop' failed the first scratch run at the package probe: a program's error output
-        # counts as a failure there even when redirected; each step checks its own exit code instead)
-        self.assertIn("$ErrorActionPreference = 'Continue'", setup)
-        self.assertNotIn("$ErrorActionPreference = 'Stop'", setup)
-        self.assertIn('-OutFile $zip -ErrorAction Stop', setup)
-
-    def test_start_launches_the_full_set_and_refuses_with_hx_edit_open(self):
-        start = (PACKAGING / 'start.ps1').read_text(encoding='utf-8')
-        self.assertTrue(start.isascii())
-        self.assertIn("else { @('--unbound') }", start)
-        self.assertIn("$Arguments = @(\"`\"$Launcher`\"\") + $HardwareArguments", start)
-        self.assertIn("$_.ProcessName -in @('HX Edit', 'HX Edit NAM')", start)
-        self.assertIn('HX Edit is open. Close it, then run .\\start.ps1 again.', start)
-        self.assertLess(start.index('if ($DryRun)'), start.index('Start-Process'))
-
-    @unittest.skipUnless(POWERSHELL, 'Windows PowerShell is not here')
-    def test_start_dry_run_says_the_command_and_starts_nothing(self):
-        with tempfile.TemporaryDirectory() as folder:
-            folder = Path(folder)
-            shutil.copy2(PACKAGING / 'start.ps1', folder / 'start.ps1')
-            (folder / 'src').mkdir()                                   # (an app root: src\start-hx-edit-nam.pyw beside it)
-            (folder / 'src' / 'start-hx-edit-nam.pyw').write_text('', encoding='utf-8')
-            run = lambda: subprocess.run([POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-                                          str(folder / 'start.ps1'), '-DryRun'], capture_output=True, text=True, timeout=60)
-            first = run()
-            self.assertEqual(first.returncode, 1)
-            self.assertIn('Run .\\setup.ps1 first.', first.stdout)
-            (folder / '.venv' / 'Scripts').mkdir(parents=True)
-            (folder / '.venv' / 'Scripts' / 'pythonw.exe').write_bytes(b'')
-            second = run()
-            self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
-            self.assertIn('Would start: ', second.stdout)
-            self.assertIn('start-hx-edit-nam.pyw" --unbound', second.stdout)
-            (folder / 'runtime').mkdir()
-            (folder / 'runtime' / 'pythonw.exe').write_bytes(b'')
-            portable = run()
-            self.assertEqual(portable.returncode, 0, portable.stdout + portable.stderr)
-            self.assertIn(str(folder / 'runtime' / 'pythonw.exe'), portable.stdout)
 
 
 if __name__ == '__main__':

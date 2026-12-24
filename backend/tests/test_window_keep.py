@@ -65,7 +65,6 @@ class WindowKeeperTests(unittest.TestCase):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("'window_keep.js'", launcher)
         self.assertIn('try {{ installWindowKeeper(', launcher)                       # (with the start-up cover's option, J4)
-        self.assertIn("'window_keep.js'", (ROOT / 'build-windows.py').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

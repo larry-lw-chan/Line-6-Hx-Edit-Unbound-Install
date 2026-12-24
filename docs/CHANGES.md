@@ -1,3 +1,19 @@
+# Modifications — Windows runs the Electron app
+
+- `frontend/scripts/bundle-backend.py` — the Windows build: uv's Windows Python (python.exe, python313.dll, DLLs/, Lib/)
+  is the bundled runtime; the app's Windows packages are msgpack, Pillow, pyusb and libusb-package (no Frida); the
+  host's `platform/` folder is copied (backend/platform/windows on Windows, platform/macos on macOS).
+- `frontend/scripts/build-windows.py` (new) — builds the Windows desktop app: bundles `vendor/backend`, then
+  electron-builder writes the NSIS installer `frontend/dist/HX-Edit-Unbound-<version>-win-x64.exe`. `npm run dist:win`
+  runs it. `.github/workflows/build-windows.yml` runs the same build in CI.
+- `backend/src/floor_usb.py` — on Windows the live Workbench's libusb is the DLL `libusb_package` brings (the Mac still
+  uses HX Edit's `libusb-1.0.0.dylib`); without it the live session falls back to the demo.
+- `frontend/package.json` — `dist:win` runs `scripts/build-windows.py` (bundles the runtime first).
+- `packaging/windows/` is gone, and with it the old script-based Windows app's launchers. The old portable-ZIP packager
+  (`backend/src/build-windows.py`) is retired too: Windows uses the same Electron app and installer as macOS.
+- `docs/README-WINDOWS.md`, `README.md`, `frontend/README.md`, `AGENTS.md` — the Windows app is the Electron app and its
+  NSIS installer; the old script-based setup notes are marked legacy.
+
 # Modifications — live Workbench over USB
 
 - `backend/src/floor_usb.py` (new) — the Helix's USB link and its editor service without HX Edit: the MessagePort

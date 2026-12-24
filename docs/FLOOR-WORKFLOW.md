@@ -1,5 +1,8 @@
 # Floor editor workflow reconciliation
 
+> **Legacy document.** This workflow and its test status belong to the previous script-based Windows app. Windows now
+> runs the Electron app: see [README-WINDOWS.md](README-WINDOWS.md).
+
 Owner decision: November 12, 2026. Maintain **Suddl3/hx-edit-unbound** (named hx-edit-nam until November 16) as the editor
 companion to **Suddl3/hx-unbound-floor**. Review and selectively integrate useful
 upstream work; contribute separable fixes upstream later. Nothing in this

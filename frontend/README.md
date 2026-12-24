@@ -5,8 +5,8 @@ backend beside it (`../backend`, one backend for Windows and macOS), and — on 
 session. This is the repository's frontend; `../backend` is everything it runs.
 
 It carries a Python runtime of its own, so a player needs nothing but the app and Line 6 HX Edit 3.82. On macOS this
-app is the whole product (the installer, the live session and the key window are all inside it); the script-based
-Windows app still lives in `../packaging/windows/` until this app takes Windows over too.
+app is the whole product (the installer, the live session and the key window are all inside it); Windows runs the same
+Electron app (the Workbench and the live Workbench over USB; the Apple Silicon live HX Edit NAM session is macOS only).
 
 The Workbench is **live over USB**: the app starts its backend with `--live`, so with HX Edit closed the editor shows the
 preset that is on the Helix and writes the edits to the unit's edit buffer (`../backend/src/floor_live.py`, over
@@ -26,16 +26,17 @@ backend keeps the offline demo session and the page's banner says why.
 | Live Workbench over USB | `../backend/src/floor_live.py` | `workbench_demo.py --live`: the Helix's own preset in the editor (HX Edit must be closed) |
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
-| Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `backend/platform/macos`, converter, live pieces |
-| Packager | `scripts/build-macos.sh`, `scripts/after-pack.js` | `electron-builder` `.dmg` + `.zip`, ad-hoc signed when no Developer ID is set |
+| Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `backend/platform/<host>`, converter, live pieces (macOS) |
+| Packager | `scripts/build-macos.sh`, `scripts/build-windows.py`, `scripts/after-pack.js` | `electron-builder` `.dmg` + `.zip` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
 
 ### `vendor/backend` (packaged as `Contents/Resources/backend`)
 
 ```
 vendor/backend/
-  runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, frida, pyusb
+  runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb (+ frida on macOS,
+                     libusb-package on Windows); bin/python3.13 on macOS, python.exe on Windows
   src/               backend/src: workbench_demo.py, focus_view.py, workbench.html, its page modules and pictures
-  platform/macos/    backend/platform/macos: the Frida scripts start-hx-edit-nam-macos.py injects, the ObjC sources
+  platform/<host>/   backend/platform/macos or platform/windows: the host's native helpers and sources
   lib/helix-lt-nam/  converter tools: workbench_demo.py and start-hx-edit-nam-macos.py look in lib/ (beside src/)
   src/gadget.dylib, src/tone-browser-macos.dylib   the live HX Edit NAM session (macOS arm64)
   art/               optional picture pack (--with-art)
@@ -134,22 +135,23 @@ it cannot run; the Workbench works on every Mac, Intel included.
 `~/Library/Application Support/HX Edit NAM/tone3000-publishable-key` (the file `tone_preview.py` reads), or removes it.
 Only `t3k_pub_…` keys are accepted, and a saved key is never shown again.
 
-## Windows (secondary)
+## Windows
 
-The app is written to run on Windows too, but the Windows build is not finished: there is no Windows Python runtime
-bundler yet and the live HX Edit NAM session there is the script-based install in `../packaging/windows/` (WebView2),
-not this app.
+Windows runs this Electron app too: the same Workbench and the live Workbench over USB, with the app's own Windows
+Python runtime (x64). The Apple Silicon live HX Edit NAM session is macOS only; its menu item stays disabled here.
 
 ```powershell
 cd frontend
 npm install
-python scripts\bundle-backend.py --skip-runtime   # app files + live pieces only
-npm run dist:win                                   # NSIS installer in frontend\dist
+npm run dist:win                                   # bundles the Windows runtime, then electron-builder's NSIS installer
 ```
 
-The app then uses `py`/`python` on the PATH (or a `.venv` beside `frontend\` or `backend\`) with `msgpack` and
-`Pillow`, and looks for HX Edit's `res` folder in `%ProgramFiles%\Line6\HX Edit\res` or `%LOCALAPPDATA%\HX Edit NAM`.
-The Workbench works; the live session item stays disabled.
+It needs Windows x64, Node.js 22+, npm, uv and a Python 3.10+ to run the bundler (`scripts/build-windows.py`, which
+calls `bundle-backend.py --arch x64`). The result is `frontend\dist\HX-Edit-Unbound-<version>-win-x64.exe`.
+`bundle-backend.py --skip-runtime` still exists for a build that uses a Python already on the machine (`py`/`python`,
+or a `.venv` beside `frontend\` or `backend\`, with `msgpack` and `Pillow`). The app looks for HX Edit's `res` folder
+in `%ProgramFiles%\Line6\HX Edit\res` or `%LOCALAPPDATA%\HX Edit NAM`; the live Workbench over USB uses the
+`libusb-package` DLL bundled beside it.
 
 ## Where things are kept
 
