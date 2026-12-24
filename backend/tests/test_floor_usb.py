@@ -1,6 +1,7 @@
 """The Helix USB link: the MessagePort streams, the editor service's commands, and the device detection, against a
 unit that answers on the other end of a fake USB link (no hardware, no pyusb)."""
 import struct
+import time
 from types import SimpleNamespace
 
 import msgpack
@@ -186,6 +187,38 @@ def test_the_link_is_closed_when_the_editor_goes():
     editor = usb.Editor(link=unit, trace=lambda *_: None)
     editor.close()
     assert unit.closed is True
+
+
+class CountingUnit(FakeUnit):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.heartbeats = 0
+
+    def write(self, data):
+        for message in usb.parse_messages(data):
+            if message['flags'] is not None and message['flags'] & usb.F_HB:
+                self.heartbeats += 1
+        super().write(data)
+
+
+def test_the_port_heartbeat_keeps_the_streams_alive(monkeypatch):
+    """The unit drops a stream after ~4 s without a heartbeat; the live session's heartbeat thread polls the port,
+    which is what sends them while nothing else asks the unit."""
+    monkeypatch.setattr(usb, 'HB_INTERVAL', 0.05)
+    unit = CountingUnit()
+    editor = usb.Editor(link=unit, trace=lambda *_: None)
+    try:
+        editor.port.start_heartbeat(interval=0.02)
+        deadline = time.monotonic() + 2.0
+        while unit.heartbeats == 0 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert unit.heartbeats > 0
+        editor.port.stop_heartbeat()
+        assert editor.port._heartbeat_thread is None
+        # the editor still answers after the heartbeat thread is gone
+        assert editor.current()['name'] == 'US Double Nrm'
+    finally:
+        editor.close()
 
 
 # ---- device detection ----------------------------------------------------------------------------------------------

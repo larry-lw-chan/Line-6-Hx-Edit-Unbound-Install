@@ -15,6 +15,7 @@ blob. This module only moves bytes.
 from __future__ import annotations
 
 import struct
+import threading
 import time
 
 VID_LINE6 = 0x0E41
@@ -110,17 +111,18 @@ class Stream:
         self.last_tx = time.monotonic()
 
     def send(self, flags: int, data: bytes = b'') -> None:
-        header = stream_header(flags, self.tx_sequence, RX_BUF + self.consumed)
-        if flags & F_SYN:
-            body = struct.pack('<I', (self.port.mtu & 0xFFFF) << 16) + header + data
-            message = transport_header(2, len(body), self.local, self.remote & 0x3FF) + body
-        else:
-            body = header + data
-            message = transport_header(1, len(body), self.local, self.remote & 0x3FF) + body
-        self.port.write(padded(message))
-        self.tx_sequence = (self.tx_sequence + 1) & 0xFF
-        self.sent += len(data)
-        self.last_tx = time.monotonic()
+        with self.port.lock:                      # (the sequence number and the frame go together)
+            header = stream_header(flags, self.tx_sequence, RX_BUF + self.consumed)
+            if flags & F_SYN:
+                body = struct.pack('<I', (self.port.mtu & 0xFFFF) << 16) + header + data
+                message = transport_header(2, len(body), self.local, self.remote & 0x3FF) + body
+            else:
+                body = header + data
+                message = transport_header(1, len(body), self.local, self.remote & 0x3FF) + body
+            self.port.write(padded(message))
+            self.tx_sequence = (self.tx_sequence + 1) & 0xFF
+            self.sent += len(data)
+            self.last_tx = time.monotonic()
 
     def receive(self, message: dict) -> None:
         if message['flags'] is None:
@@ -194,27 +196,61 @@ class Port:
         self.mtu = link.mtu
         self.streams: list[Stream] = []
         self.trace = trace or (lambda *_: None)
+        # (all port I/O is under this lock: a heartbeat thread and the page's requests share the same streams)
+        self.lock = threading.RLock()
+        self._heartbeat_stop: threading.Event | None = None
+        self._heartbeat_thread: threading.Thread | None = None
 
     def write(self, data: bytes) -> None:
-        self.link.write(data)
+        with self.lock:
+            self.link.write(data)
 
     def poll(self, timeout_ms: int = 100, for_stream: Stream | None = None) -> bool:
-        buf = self.link.read(timeout_ms)
-        for message in parse_messages(buf) if buf else []:
-            target = self._stream_for(message) or for_stream or self.streams[0]
-            try:
-                target.receive(message)
-            except ProtocolError:
-                if target is for_stream or not self.streams or target is self.streams[0]:
-                    raise
-                self.trace('floor usb: stream %04x dropped' % target.local)
-        now = time.monotonic()
-        open_streams = [for_stream] if for_stream is not None else []
-        open_streams += [stream for stream in self.streams if stream is not for_stream]
-        for stream in open_streams:
-            if stream.heartbeat and stream.rx_sequence is not None and now - stream.last_tx >= HB_INTERVAL:
-                stream.send(F_HB)
-        return bool(buf)
+        with self.lock:
+            buf = self.link.read(timeout_ms)
+            for message in parse_messages(buf) if buf else []:
+                target = self._stream_for(message) or for_stream or self.streams[0]
+                try:
+                    target.receive(message)
+                except ProtocolError:
+                    if target is for_stream or not self.streams or target is self.streams[0]:
+                        raise
+                    self.trace('floor usb: stream %04x dropped' % target.local)
+            now = time.monotonic()
+            open_streams = [for_stream] if for_stream is not None else []
+            open_streams += [stream for stream in self.streams if stream is not for_stream]
+            for stream in open_streams:
+                if stream.heartbeat and stream.rx_sequence is not None and now - stream.last_tx >= HB_INTERVAL:
+                    stream.send(F_HB)
+            return bool(buf)
+
+    def start_heartbeat(self, interval: float = 0.4) -> None:
+        """Keep the streams alive while nothing else polls the unit: the unit drops a stream after ~4 s without a
+        heartbeat. A small thread polls the port every `interval` s (which sends the heartbeats); all port I/O is
+        under self.lock, so requests from the page and the heartbeat take turns."""
+        if self._heartbeat_thread is not None and self._heartbeat_thread.is_alive():
+            return
+        stop = threading.Event()
+
+        def beat() -> None:
+            while not stop.wait(interval):
+                try:
+                    self.poll(50)
+                except Exception as error:
+                    self.trace(f'floor usb: the heartbeat stopped ({error})')
+                    return
+
+        thread = threading.Thread(target=beat, name='floor-usb-heartbeat', daemon=True)
+        self._heartbeat_stop, self._heartbeat_thread = stop, thread
+        thread.start()
+
+    def stop_heartbeat(self) -> None:
+        stop, thread = self._heartbeat_stop, self._heartbeat_thread
+        self._heartbeat_stop = self._heartbeat_thread = None
+        if stop is not None:
+            stop.set()
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=2.0)
 
     def _stream_for(self, message: dict) -> Stream | None:
         if message['flags'] is not None:
@@ -533,6 +569,7 @@ class Editor:
         return [numbered[number] for number in sorted(numbered)]
 
     def close(self) -> None:
+        self.port.stop_heartbeat()
         if self.notify is not None:
             try:
                 self.notify.drain(0.2)

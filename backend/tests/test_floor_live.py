@@ -26,6 +26,7 @@ def resources(tmp_path):
     table += [_sym(5, 'HD2_ReverbPlateStereo', ['Decay', 'Mix'])]
     table += [_sym(6, 'HD2_AppDSPFlowSplitY', ['BalanceA', 'BalanceB', 'bypass'])]
     table += [_sym(7, 'HD2_AppDSPFlowJoin', ['A Level', 'A Pan', 'B Level', 'B Pan', 'B Polarity', 'Level'])]
+    table += [_sym(8, 'HD2_AppDSPFlowSplitAB', ['RouteTo', 'bypass'])]
     while len(table) <= 768:
         table.append(_sym(len(table), '', []))
     folder = tmp_path / 'res'
@@ -50,7 +51,8 @@ def resources(tmp_path):
 def catalog():
     """The catalog as workbench_demo builds it, with the models these tests use."""
     def params(*names):
-        return [{'id': name, 'min': False, 'max': True, 'default': False, 'kind': 'switch'} if name == '@trails' else
+        return [{'id': name, 'min': False, 'max': True, 'default': False, 'kind': 'switch'}
+                if name in ('@trails', 'bypass') else
                 {'id': name, 'min': 0.0, 'max': 1.0, 'default': 0.5, 'kind': 'knob'} for name in names]
     return {
         'models': {
@@ -69,6 +71,7 @@ def catalog():
             'HD2_AppDSPFlow2Input': {'name': 'Input', 'key': 'input', 'params': params('noiseGate', 'threshold', 'decay')},
             'HD2_AppDSPFlowOutput': {'name': 'Output', 'key': 'output', 'params': params('pan', 'gain')},
             'HD2_AppDSPFlowSplitY': {'name': 'Split Y', 'key': 'split', 'bypass': True, 'params': params('BalanceA', 'BalanceB', 'bypass')},
+            'HD2_AppDSPFlowSplitAB': {'name': 'Split A/B', 'key': 'split', 'bypass': True, 'params': params('RouteTo', 'bypass')},
             'HD2_AppDSPFlowJoin': {'name': 'Mixer', 'key': 'merge', 'bypass': True,
                                    'params': params('A Level', 'A Pan', 'B Level', 'B Pan', 'B Polarity', 'Level')},
         },
@@ -90,20 +93,35 @@ def edit_buffer():
     grid[19] = {19: 3, 20: {16: {6: 0, 7: {2: 0, 3: 0, 4: []}},
                             17: {8: 7, 13: 0, 10: True, 7: {2: 6, 3: 6, 4: [0.0, 0.5, 0.0, 0.5, False, 0.0]}}, 18: False}}
     second = [helix_blob.empty_slot() for _ in range(20)]
-    snapshot = {0: True, 4: 'SNAPSHOT 1\0', 5: 120.0}
-    sections = {0: {21: 0, 22: grid}, 1: {21: 0, 22: second}, 3: {7: 2, 8: [None] * 8}, 4: [None],
+    enabled = [[False, True] for _ in range(helix_blob.SNAPSHOT_ENABLED_ROWS)]
+
+    def snapshot(drive):
+        return {0: True, 2: [[False, 0, drive]], 3: [list(row) for row in enabled],
+                4: 'SNAPSHOT 1\0', 5: 120.0}
+
+    snapshots = [snapshot(0.35)]
+    for index in range(1, 8):
+        item = snapshot(0.8 if index == 1 else 0.5)
+        if index == 1:
+            item[3][1] = [False, False]                      # snapshot 2 has block0 off
+        snapshots.append(item)
+    # one snapshot-controlled parameter: block0's Drive (DSP 0, grid 1, parameter 0) is row 0
+    records = [None] * helix_blob.SNAPSHOT_PARAM_SLOTS
+    records[0] = [{0: 0, 1: {0: 0, 5: 1, 6: {28: 0, 29: 0}}}]
+    sections = {0: {21: 0, 22: grid}, 1: {21: 0, 22: second}, 3: {7: 2, 8: [None] * 8}, 4: records,
                 2: {0: [0], 1: []}, 5: {16: 120.0}, 6: {98: 5}, 7: {35: 58720288},
-                10: {10: [snapshot] * 8}}
+                10: {6: 0, 10: snapshots}}
     return helix_blob.encode(helix_blob.MAGIC, sections)
 
 
 class FakeEditor:
     """The unit's side: an edit buffer in memory, the preset it is showing, and its stored presets' names."""
 
-    def __init__(self, blob=None, name='Test Preset', presets=None):
+    def __init__(self, blob=None, name='Test Preset', presets=None, product=0x4248):
         self.blob = blob if blob is not None else edit_buffer()
         self.name, self.number, self.setlist, self.modified = name, 0, 0, False
         self.presets = presets if presets is not None else ['Test Preset', 'Second Preset']
+        self.link = type('Link', (), {'product': product})()
         self.writes, self.loads, self.closed = [], [], False
 
     def info(self):
@@ -254,6 +272,122 @@ def test_a_block_moves_within_its_dsp(live):
     _, sections = helix_blob.decode(live.editor.writes[-1])
     grid = helix_blob.grid(sections, 0)
     assert helix_blob.block_model(grid[13]) == 3 and grid[2] == helix_blob.empty_slot()
+    # a block dragged onto lane B of a one-lane path opens the split and the mixer round it
+    assert live.state['topology'][0] == 'SABJ'
+    assert next(b for b in live.state['blocks'] if b['id'] == 'split')['position'] == 2
+    assert next(b for b in live.state['blocks'] if b['id'] == 'join')['position'] == 3
+
+
+def _live_block(live, dsp, ident):
+    return next(block for block in live.state['blocks'] if block['dsp'] == dsp and block['id'] == ident)
+
+
+def test_an_endpoints_route_word_is_written_to_the_grid(live):
+    live.handle({'name': 'endpoint', 'value': {'dsp': 0, 'id': 'inputA', 'value': 0}})
+    assert _live_block(live, 0, 'inputA')['input'] == 0
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[0][20][5] == 0
+    live.handle({'name': 'endpoint', 'value': {'dsp': 0, 'id': 'outputA', 'value': 0}})
+    assert _live_block(live, 0, 'outputA')['output'] == 0
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[9][20][6] == 0
+    # lane B's own input and output live in the split's and the mixer's bodies
+    live.handle({'name': 'endpoint', 'value': {'dsp': 0, 'id': 'inputB', 'value': 1}})
+    assert _live_block(live, 0, 'inputB')['input'] == 1
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[10][20][14][5] == 1
+    live.handle({'name': 'endpoint', 'value': {'dsp': 0, 'id': 'outputB', 'value': 0}})
+    assert _live_block(live, 0, 'outputB')['output'] == 0
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[19][20][16][6] == 0
+    # a route outside the local catalog's list is refused; an unchanged one writes nothing
+    writes = len(live.editor.writes)
+    assert live.handle({'name': 'endpoint', 'value': {'dsp': 0, 'id': 'inputA', 'value': 9}})[0]['type'] == 'notice'
+    assert live.handle({'name': 'endpoint', 'value': {'dsp': 0, 'id': 'inputA', 'value': 0}})[0]['type'] == 'state'
+    assert len(live.editor.writes) == writes
+    assert live.handle({'name': 'endpoint', 'value': {'dsp': 0, 'id': 'block0', 'value': 0}})[0]['type'] == 'notice'
+
+
+def test_route_gives_lane_b_its_own_input_and_output(live):
+    # a one-lane path has no routing to change
+    refused = live.handle({'name': 'route', 'value': {'dsp': 0, 'id': 'split'}})
+    assert refused[0]['type'] == 'notice' and 'parallel lane' in refused[0]['text']
+    assert live.editor.writes == []
+    live.handle({'name': 'add', 'value': {'dsp': 0, 'lane': 1, 'place': 3, 'symbol': 'HD2_ReverbPlate'}})
+    assert live.state['topology'][0] == 'SABJ'
+    live.handle({'name': 'route', 'value': {'dsp': 0, 'id': 'split'}})
+    assert live.state['topology'][0] == 'ABJ'
+    assert _live_block(live, 0, 'inputB')['input'] == 1          # (input A's route, so lane B has a source)
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[10][20][18] is False
+    assert helix_blob.grid(sections, 0)[19][20][18] is True
+    assert helix_blob.grid(sections, 0)[10][20][14][5] == 1
+    live.handle({'name': 'route', 'value': {'dsp': 0, 'id': 'inputB'}})
+    assert live.state['topology'][0] == 'SABJ'
+    live.handle({'name': 'route', 'value': {'dsp': 0, 'id': 'join'}})
+    assert live.state['topology'][0] == 'SAB'
+    assert _live_block(live, 0, 'outputB')['output'] == 1         # (output A's route)
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[19][20][18] is False
+    assert helix_blob.grid(sections, 0)[19][20][16][6] == 1
+    live.handle({'name': 'route', 'value': {'dsp': 0, 'id': 'outputB'}})
+    assert live.state['topology'][0] == 'SABJ'
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[19][20][17][13] == helix_blob.BLOCKS_PER_LANE
+    # a change that is already so writes nothing
+    writes = len(live.editor.writes)
+    assert live.handle({'name': 'route', 'value': {'dsp': 0, 'id': 'split'}})[0]['type'] == 'state'
+    assert len(live.editor.writes) == writes + 1
+    assert live.handle({'name': 'route', 'value': {'dsp': 0, 'id': 'split'}})[0]['type'] == 'state'
+    assert len(live.editor.writes) == writes + 1
+    assert live.handle({'name': 'route', 'value': {'dsp': 0, 'id': 'nope'}})[0]['type'] == 'notice'
+
+
+def test_a_split_type_is_written_into_the_split_node(live):
+    # no split on a one-lane path
+    assert live.handle({'name': 'splitType', 'value': {'dsp': 0, 'id': 'split',
+                                                        'symbol': 'HD2_AppDSPFlowSplitAB'}})[0]['type'] == 'notice'
+    live.handle({'name': 'add', 'value': {'dsp': 0, 'lane': 1, 'place': 3, 'symbol': 'HD2_ReverbPlate'}})
+    messages = live.handle({'name': 'splitType', 'value': {'dsp': 0, 'id': 'split',
+                                                           'symbol': 'HD2_AppDSPFlowSplitAB'}})
+    assert messages[0]['type'] == 'state'
+    split = _live_block(live, 0, 'split')
+    assert split['model'] == 'HD2_AppDSPFlowSplitAB'
+    assert split['values'] == {'RouteTo': 0.5, 'bypass': False}
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    node = helix_blob.grid(sections, 0)[10][20][15]
+    assert node[8] == 8 and node[7][4] == [0.5, False]
+    # the same model and an unknown one write nothing
+    writes = len(live.editor.writes)
+    assert live.handle({'name': 'splitType', 'value': {'dsp': 0, 'id': 'split',
+                                                       'symbol': 'HD2_AppDSPFlowSplitAB'}})[0]['type'] == 'state'
+    assert live.handle({'name': 'splitType', 'value': {'dsp': 0, 'id': 'split',
+                                                       'symbol': 'HD2_Nope'}})[0]['type'] == 'notice'
+    assert len(live.editor.writes) == writes
+
+
+def test_the_split_and_the_mixer_move_along_the_lane(live):
+    # (the one-lane blob's split/join flags are off: neither node is in the path)
+    assert live.handle({'name': 'moveSplit', 'value': {'dsp': 0, 'id': 'split', 'place': 2}})[0]['type'] == 'notice'
+    live.handle({'name': 'add', 'value': {'dsp': 0, 'lane': 1, 'place': 3, 'symbol': 'HD2_ReverbPlate'}})
+    assert _live_block(live, 0, 'split')['position'] == 3 and _live_block(live, 0, 'join')['position'] == 4
+    live.handle({'name': 'moveSplit', 'value': {'dsp': 0, 'id': 'split', 'place': 2}})
+    assert _live_block(live, 0, 'split')['position'] == 2
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[10][20][15][13] == 2
+    live.handle({'name': 'moveSplit', 'value': {'dsp': 0, 'id': 'join', 'place': 8}})
+    assert _live_block(live, 0, 'join')['position'] == 8
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.grid(sections, 0)[19][20][17][13] == 8
+    writes = len(live.editor.writes)
+    # the split may not go past the lane B block, the mixer may not go before it, the split before the mixer
+    assert 'straddle' in live.handle({'name': 'moveSplit', 'value': {'dsp': 0, 'id': 'split', 'place': 4}})[0]['text']
+    assert 'straddle' in live.handle({'name': 'moveSplit', 'value': {'dsp': 0, 'id': 'join', 'place': 2}})[0]['text']
+    assert live.handle({'name': 'moveSplit', 'value': {'dsp': 0, 'id': 'join', 'place': 9}})[0]['type'] == 'notice'
+    assert len(live.editor.writes) == writes
+    # the same place changes nothing
+    assert live.handle({'name': 'moveSplit', 'value': {'dsp': 0, 'id': 'join', 'place': 8}})[0]['type'] == 'state'
+    assert len(live.editor.writes) == writes
 
 
 def test_undo_puts_the_previous_blob_back(live):
@@ -290,10 +424,95 @@ def test_a_stored_preset_is_loaded_and_read_back(live):
     assert live.state['preset']['number'] == 1
 
 
+def test_a_snapshot_recall_writes_its_state_into_the_grid(live):
+    assert live.state['snapshot'] == 0
+    messages = live.handle({'name': 'snapshot', 'value': 1})
+    assert messages[0]['type'] == 'state'
+    assert live.state['snapshot'] == 1
+    block = next(item for item in live.state['blocks'] if item['dsp'] == 0 and item['id'] == 'block0')
+    assert block['enabled'] is False
+    assert live.state['values'] == pytest.approx({'Drive': 0.8, 'Bass': 0.44})
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.snapshot_index(sections) == 1
+    assert helix_blob.block_enabled(helix_blob.grid(sections, 0)[1]) is False
+    assert helix_blob.block_values(helix_blob.grid(sections, 0)[1]) == pytest.approx([0.8, 0.44])
+    # and back to the first snapshot
+    live.handle({'name': 'snapshot', 'value': 0})
+    assert live.state['snapshot'] == 0
+    assert live.state['values'] == pytest.approx({'Drive': 0.35, 'Bass': 0.44})
+    block = next(item for item in live.state['blocks'] if item['dsp'] == 0 and item['id'] == 'block0')
+    assert block['enabled'] is True
+    assert live.handle({'name': 'snapshot', 'value': 9})[0]['type'] == 'notice'
+
+
+def test_a_snapshot_value_edit_changes_one_snapshot_only(live):
+    live.handle({'name': 'select', 'value': {'dsp': 0, 'id': 'block0'}})
+    # snapshot 2's Drive changes, the edit buffer (snapshot 1) stays as it is
+    messages = live.handle({'name': 'snapValue', 'value': {'dsp': 0, 'id': 'block0', 'snapshot': 1,
+                                                            'key': 'Drive', 'value': 0.2}})
+    assert messages[0]['type'] == 'state'
+    assert live.state['values']['Drive'] == pytest.approx(0.35)
+    assert live.state['assign']['snapshots'][1]['values']['Drive'] == pytest.approx(0.2)
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.snapshot_values(sections, 0)[0] == pytest.approx(0.35)
+    assert helix_blob.snapshot_values(sections, 1)[0] == pytest.approx(0.2)
+    assert helix_blob.block_values(helix_blob.grid(sections, 0)[1])[0] == pytest.approx(0.35)
+    live.handle({'name': 'snapshot', 'value': 1})
+    assert live.state['values']['Drive'] == pytest.approx(0.2)
+    # on/off for another snapshot, and for the one that is on
+    live.handle({'name': 'snapValue', 'value': {'dsp': 0, 'id': 'block0', 'snapshot': 1,
+                                                 'key': '@enabled', 'value': True}})
+    block = next(item for item in live.state['blocks'] if item['dsp'] == 0 and item['id'] == 'block0')
+    assert block['enabled'] is True
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.snapshot_enabled(sections, 1, 0, 1) is True
+    assert helix_blob.block_enabled(helix_blob.grid(sections, 0)[1]) is True
+    # a block without a snapshot record and an unknown parameter are refused
+    live.handle({'name': 'select', 'value': {'dsp': 0, 'id': 'block1'}})
+    writes = len(live.editor.writes)
+    refused = live.handle({'name': 'snapValue', 'value': {'dsp': 0, 'id': 'block1', 'snapshot': 1,
+                                                           'key': 'Mix', 'value': 0.5}})
+    assert refused[0]['type'] == 'notice' and 'snapshot' in refused[0]['text']
+    assert len(live.editor.writes) == writes
+
+
+def test_a_normal_edit_keeps_the_current_snapshot_record_in_step(live):
+    live.handle({'name': 'set', 'value': {'dsp': 0, 'id': 'block0', 'key': 'Drive', 'value': 0.62}})
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.snapshot_values(sections, 0)[0] == pytest.approx(0.62)
+    live.handle({'name': 'set', 'value': {'dsp': 0, 'id': 'block0', 'key': '@enabled', 'value': False}})
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.snapshot_enabled(sections, 0, 0, 1) is False
+
+
+def test_a_snapshot_is_renamed_in_the_blob(live):
+    messages = live.handle({'name': 'rename', 'value': {'what': 'snapshot', 'index': 1, 'name': 'Lead'}})
+    assert messages[0]['type'] == 'state'
+    assert live.state['snapshots'][1] == 'Lead'
+    _, sections = helix_blob.decode(live.editor.writes[-1])
+    assert helix_blob.snapshot_names(sections)[1] == 'Lead'
+    # bad names and a rename that changes nothing are refused
+    writes = len(live.editor.writes)
+    for name in ('', 'Too long name', 'Trailing ', '\x7f'):
+        answer = live.handle({'name': 'rename', 'value': {'what': 'snapshot', 'index': 1, 'name': name}})
+        assert answer[0]['type'] == 'notice'
+    assert len(live.editor.writes) == writes
+    assert live.handle({'name': 'rename', 'value': {'what': 'snapshot', 'index': 1, 'name': 'Lead'}})[0]['type'] in ('state', 'notice')
+
+
 def test_the_things_the_live_session_does_not_do_yet_say_so(live):
-    for request in ({'name': 'save'}, {'name': 'snapshot', 'value': 2}, {'name': 'rename', 'value': 'X'}):
+    for request in ({'name': 'save'}, {'name': 'capture'}, {'name': 'ir'}, {'name': 'assign'}):
         answer = live.handle(request)
         assert answer[0]['type'] == 'notice' and 'live session yet' in answer[0]['text']
+    assert live.editor.writes == []
+
+
+def test_the_live_session_does_not_seed_the_demos_captures_or_ir_slots(live):
+    assert live.state['captures'] == [] and live.state['irs'] == [] and live.state['versionCaptures'] == []
+    library = next(message['library'] for message in live.boot_messages() if message['type'] == 'library')
+    assert library['rows'] == [] and 'captures' in library['problem']['text']
+    answer = live.handle({'name': 'library', 'value': {'do': 'gear', 'id': 'demo', 'value': 'amp'}})
+    assert answer[0]['type'] == 'notice' and 'captures' in answer[0]['text']
     assert live.editor.writes == []
 
 
@@ -302,6 +521,38 @@ def test_the_editor_is_closed_with_the_session(live):
     assert live.editor.closed is True
 
 
-def test_the_device_status_names_the_preset(live):
+def test_the_device_status_names_the_unit_and_the_preset(live, tmp_path):
     status = live.device_status()
-    assert status == {'live': True, 'name': 'Test Preset', 'preset': 0, 'setlist': 0, 'modified': False}
+    assert status == {'live': True, 'model': 'Helix Floor', 'name': 'Test Preset', 'preset': 0, 'setlist': 0,
+                      'modified': False}
+    # an unknown product carries no name (the page falls back to its own word)
+    other = floor_live.LiveSession(catalog(), resources(tmp_path), editor=FakeEditor(product=0x9999))
+    assert other.device_status()['model'] == ''
+    assert other.device_status()['name'] == 'Test Preset'
+
+
+def test_the_status_poll_picks_up_a_preset_switched_on_the_unit(live):
+    live.handle({'name': 'set', 'value': {'dsp': 0, 'id': 'block0', 'key': 'Drive', 'value': 0.62}})
+    assert live.state['undoAt'] == 1
+    live.editor.number, live.editor.name = 1, 'Second Preset'      # (the Floor's own footswitch)
+    status = live.device_status()
+    assert status['preset'] == 1 and status['name'] == 'Second Preset'
+    assert live.state['preset'] == {'setlist': 0, 'number': 1, 'name': 'Second Preset'}
+    assert live._undo_blobs == [] and live._redo_blobs == []       # (history of the old preset is gone)
+
+
+def test_the_status_poll_picks_up_a_knob_moved_on_the_unit(live):
+    magic, sections = helix_blob.decode(live.editor.blob)
+    helix_blob.set_block_value(helix_blob.grid(sections, 0)[1], 1, 0.77)   # (Bass: not snapshot-controlled)
+    live.editor.blob = helix_blob.encode(magic, sections)
+    live.device_status()
+    assert live.state['values']['Bass'] == pytest.approx(0.77)
+    assert live.state['selected'] == {'dsp': 0, 'id': 'block0'}
+
+
+def test_a_status_poll_that_cannot_reach_the_unit_says_so(live):
+    def gone():
+        raise floor_live.floor_usb.FloorUsbError('the unit is not answering')
+    live.editor.current = gone
+    status = live.device_status()
+    assert status == {'live': False, 'error': 'the unit is not answering'}

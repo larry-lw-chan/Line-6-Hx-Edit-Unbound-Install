@@ -8,12 +8,19 @@
 - `backend/src/helix_blob.py` (new) — the unit's "l6-helix" edit-buffer blob: decode/encode with the offset table (an
   untouched section is copied byte for byte, so a unit-made blob round trips exactly), the two DSP grids of twenty
   entries, block model/kind/enabled/values, new blocks with the unit's own shape (the delay/reverb short count), the
-  snapshots' names and the tempo.
+  snapshots' names and the tempo, and the snapshot data: the current snapshot, each snapshot's value rows and its
+  block on/off rows (section 4's parameter records point at them), recalling a snapshot into the grid, renaming one.
 - `backend/src/floor_live.py` (new) — `LiveSession`: the Workbench's session over USB. Builds the page's state from the
   edit buffer (blocks, routes, split and mixer, values, snapshots, tempo, the setlist's preset names) and writes the
   page's asks back with 0x15: parameter values, `@enabled`, `@trails`, `@stereo` (the Mono/Stereo model id), a block's
   model, add/remove/move, tempo, loading a stored preset, undo/redo (the previous blobs), reload. Model ids come from
-  `res/Helix.sym` (its position is the id) with the NAM blocks the firmware's 0x4f reply declares.
+  `res/Helix.sym` (its position is the id) with the NAM blocks the firmware's 0x4f reply declares. Snapshots recall,
+  per-snapshot value and bypass edits and renames; the routing ends: each path's input/output route word, lane B's own
+  input or output (the split's and mixer's on flag), the split's type, and the split's/mixer's place. The live banner
+  names the unit (Helix Floor or Helix LT). The 5-second `/api/live` status poll re-reads 0x17/0x16 and adopts a preset
+  switched or a knob turned on the Floor itself (and the unit's own reading after our writes); the live session lists
+  no demo captures or IRs yet. A heartbeat thread keeps the unit's streams alive between asks (the unit drops them
+  after ~4 s without a heartbeat; all port I/O now takes a lock shared with the page's requests).
 - `backend/src/workbench_demo.py` — `--live` serves the live session instead of the demo preset (falling back to the
   demo when no unit answers, with the reason in `server.live_error`), serves the page with its own words and a live
   banner instead of the demo's, and adds `/api/live` for the banner.

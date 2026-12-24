@@ -36,6 +36,9 @@ OUTPUT_SYMBOL = 'HD2_AppDSPFlowOutput'
 # Where an input's and an output's own values live in the entry body, and the params' order (Helix.sym's own)
 INPUT_ROUTE, OUTPUT_ROUTE = 5, 6
 ENTRY_VALUES = 7
+# A split / join body: 14 lane B's input {5: route, 7: values}, 15 the split {7: values, 8: model, 10: enabled,
+# 13: gap}, 18 "it is there"; a join body: 16 lane B's output {6: route, 7: values}, 17 the mixer (same keys), 18.
+SPLIT_INPUT, SPLIT_NODE, JOIN_OUTPUT, JOIN_NODE, ROUTE_BRANCH = 14, 15, 16, 17, 18
 GRAMMAR_SWITCHES = ('@trails',)          # the trailing switch some blocks keep after their model's own values
 VARIANT_STEREO = {'Mono': False, 'Stereo': True}
 
@@ -113,6 +116,12 @@ class LiveSession(workbench_demo.DemoSession):
         self.resources = Path(resources)
         self.trace = trace or (lambda *_: None)
         self.editor = editor if editor is not None else floor_usb.Editor(resources=self.resources, trace=self.trace)
+        port = getattr(self.editor, 'port', None)
+        if port is not None and hasattr(port, 'start_heartbeat'):
+            # (nothing else polls the unit between two asks: the streams must be kept alive or the unit drops them)
+            port.start_heartbeat()
+        product = getattr(getattr(self.editor, 'link', None), 'product', None)
+        self.model = floor_usb.PRODUCTS.get(product, '')
         try:
             self.identity = _text_keys(self.editor.info())
         except floor_usb.FloorUsbError as error:
@@ -202,6 +211,7 @@ class LiveSession(workbench_demo.DemoSession):
         if name and preset_number < len(names):
             names[preset_number] = name
         snapshots = helix_blob.snapshot_names(self.sections) or ['SNAPSHOT 1']
+        snapshot = min(helix_blob.snapshot_index(self.sections), len(snapshots) - 1)
         return {
             'blocks': self._device_blocks(),
             'selected': None,
@@ -209,7 +219,7 @@ class LiveSession(workbench_demo.DemoSession):
             'preset': {'setlist': self.current_preset.get('setlist', 0), 'number': preset_number, 'name': name},
             'presets': names,
             'snapshots': snapshots,
-            'snapshot': 0,
+            'snapshot': snapshot,
             'tempo': helix_blob.tempo(self.sections) or (helix_blob.snapshot_tempos(self.sections) or [0.0])[0] or 120.0,
             'topology': [self._topology_word(dsp) for dsp in (0, 1)],
             'captures': [], 'irs': [], 'versionCaptures': [],
@@ -291,21 +301,133 @@ class LiveSession(workbench_demo.DemoSession):
         return out
 
     def _device_snapshots(self, blocks):
-        """The unit's snapshots when they are not decoded (all eight show the edit buffer's own values)."""
-        count = len(self.state.get('snapshots') or [''])
-        current = {}
+        """The unit's snapshots from the blob: each block's on/off (section 10 key 3) and the values section 4
+        records point to (key 2); the current snapshot's grid is the base, the records overlay it."""
+        count = max(len(self.state.get('snapshots') or ['']), 1)
+        records = helix_blob.snapshot_records(self.sections)
+        places = {}
         for block in blocks:
-            record = {'enabled': block.get('enabled', True), 'values': copy.deepcopy(block.get('values') or {})}
-            current[self._identity(block)] = record
-        return [copy.deepcopy(current) for _ in range(max(count, 1))]
+            position = self._grid_index_of(block)
+            places[self._identity(block)] = (position, self._entry_of(block))
+        out = []
+        for index in range(count):
+            values = helix_blob.snapshot_values(self.sections, index)
+            snapshot = {}
+            for block in blocks:
+                record = {'enabled': block.get('enabled', True),
+                          'values': copy.deepcopy(block.get('values') or {})}
+                position, entry = places[self._identity(block)]
+                if position is not None and helix_blob.is_block(entry):
+                    enabled = helix_blob.snapshot_enabled(self.sections, index, block['dsp'], position)
+                    if enabled is not None:
+                        record['enabled'] = enabled
+                    names = self.parameters_of(helix_blob.block_model(entry))
+                    for item in records:
+                        if item['dsp'] != block['dsp'] or item['grid'] != position or item['row'] not in values:
+                            continue
+                        if 0 <= item['param'] < len(names):
+                            name = names[item['param']]
+                            if name in record['values']:
+                                record['values'][name] = values[item['row']]
+                snapshot[self._identity(block)] = record
+            out.append(snapshot)
+        return out
+
+    def _grid_index_of(self, block):
+        """The grid index (0..19) of a state block: a chain block's place, or an end's own grid slot."""
+        ident = str(block.get('id') or '')
+        if ident == 'inputA':
+            return 0
+        if ident == 'outputA':
+            return 9
+        if ident == 'split':
+            return 10
+        if ident == 'join':
+            return 19
+        if ident.startswith('block') and ident[5:].isdigit():
+            lane, place = divmod(int(ident[5:]), helix_blob.BLOCKS_PER_LANE)
+            if lane in (0, 1) and 0 <= place < helix_blob.BLOCKS_PER_LANE:
+                return helix_blob.entry_index(lane, place)
+        return None
 
     # ---- the state's own helpers ---------------------------------------------------------------------------
 
+    def _seed_library(self):
+        """The live session has no demo captures: the unit's IR store is not read yet (see TODO.md)."""
+        return {}
+
+    def _library_view(self):
+        view = super()._library_view()
+        view['problem'] = {'kind': 'live', 'folder': '',
+                           'text': 'The live Workbench does not read the unit’s NAM captures or IR slots yet.'}
+        return view
+
     def _topology_word(self, dsp):
-        """The path's shape: a lane B with blocks is a split and a mixer ('SABJ'); the rest is one lane."""
-        lane_b = any(block.get('dsp') == dsp and block.get('path') == 1 and str(block.get('id', '')).startswith('block')
-                     for block in self.state.get('blocks') or [])
-        return 'SABJ' if lane_b else 'A'
+        """The path's shape word from the unit's own routing flags (the split's and the mixer's body key 18):
+        SABJ has both nodes, SAB an output B of its own, ABJ an input B of its own, AB two separate lanes; A is
+        one lane. A lane B with a block on it shows 'B' even when the flags were not set."""
+        grid = helix_blob.grid(self.sections, dsp)
+        split = bool((grid[10].get(helix_blob.K_BODY) or {}).get(ROUTE_BRANCH))
+        join = bool((grid[19].get(helix_blob.K_BODY) or {}).get(ROUTE_BRANCH))
+        lane_b = any(helix_blob.is_block(entry) for entry in grid[11:19])
+        if not (split or join or lane_b):
+            return 'A'
+        return ('S' if split else '') + 'AB' + ('J' if join else '')
+
+    def _routing_bodies(self, dsp):
+        """(split body, join body, split node, join node, the grid) of one DSP: the body/nodes are the dicts the
+        blob holds (created when absent, so a write can always use them)."""
+        grid = helix_blob.grid(self.sections, dsp)
+        bodies = []
+        for index, key in ((10, SPLIT_NODE), (19, JOIN_NODE)):
+            entry = grid[index]
+            if not isinstance(entry, dict):
+                entry = {helix_blob.K_TYPE: helix_blob.TYPE_SPLIT if index == 10 else helix_blob.TYPE_JOIN,
+                         helix_blob.K_BODY: {}}
+                grid[index] = entry
+            body = entry.get(helix_blob.K_BODY)
+            if not isinstance(body, dict):
+                body = {}
+                entry[helix_blob.K_BODY] = body
+            node = body.get(key)
+            if not isinstance(node, dict):
+                node = {}
+                body[key] = node
+            bodies.append((body, node))
+        (split_body, split_node), (join_body, join_node) = bodies
+        return split_body, join_body, split_node, join_node, grid
+
+    def _lane_b_ready(self, dsp, place):
+        """Make a place on lane B usable before a block goes there: a one-lane path gets the split and the mixer round
+        the place (the page's drag-down, HX Edit's own split and mixer), and an existing split or mixer is moved out
+        of the block's way (the split no later than the place, the mixer after it)."""
+        split_body, join_body, split_node, join_node, grid = self._routing_bodies(dsp)
+        has_split = bool(split_body.get(ROUTE_BRANCH))
+        has_join = bool(join_body.get(ROUTE_BRANCH))
+        lane_b = any(helix_blob.is_block(entry) for entry in grid[11:19])
+        if not (has_split or has_join or lane_b):
+            split_body[ROUTE_BRANCH] = True
+            join_body[ROUTE_BRANCH] = True
+            split_node[13] = max(1, place)       # (the unit keeps a split at gap 1 or later, never at 0)
+            join_node[13] = max(place + 1, split_node[13] + 1)
+            return
+        if has_split and (not isinstance(split_node.get(13), int) or split_node[13] > place):
+            split_node[13] = max(1, place)
+        if has_join and (not isinstance(join_node.get(13), int) or join_node[13] < place + 1):
+            join_node[13] = max(place + 1, split_node.get(13, 0) + 1 if has_split else 0)
+
+    def _lane_b_empty(self, dsp):
+        """A lane B that has lost its last block goes back to one lane: the split and the mixer stop being there
+        (the demo's own cleanup after a remove)."""
+        split_body, join_body, split_node, join_node, grid = self._routing_bodies(dsp)
+        if any(helix_blob.is_block(entry) for entry in grid[11:19]):
+            return
+        if not split_body.get(ROUTE_BRANCH) and not join_body.get(ROUTE_BRANCH):
+            return
+        split_body[ROUTE_BRANCH] = False
+        join_body[ROUTE_BRANCH] = False
+        split_node[13] = 0
+        join_node[13] = 0
 
     def _entry_of(self, block):
         """The blob entry behind a state block, or None for a block that is not in the grid."""
@@ -351,6 +473,49 @@ class LiveSession(workbench_demo.DemoSession):
         self.state['undoAt'] = len(self._undo_blobs)
         self.state['redo'] = bool(self._redo_blobs)
 
+    def _param_unit_value(self, block, key, value):
+        """(the parameter's index in the unit's order, its value as the unit keeps it): the page's value for a
+        catalog parameter of a block, clamped to the catalog's range; raises LiveError when it is not one."""
+        model = self.catalog.get('models', {}).get(block.get('model'), {})
+        entry = self._entry_of(block)
+        if entry is None:
+            raise LiveError('That block is not in the unit’s preset.')
+        param = next((item for item in model.get('params', []) if item.get('id') == key), None)
+        if param is None:
+            raise LiveError('That parameter is not on this model.')
+        names = self.parameters_of(helix_blob.block_model(entry))
+        if key in GRAMMAR_SWITCHES:
+            if not isinstance(value, bool):
+                raise LiveError('Invalid switch value.')
+            return len(names) + GRAMMAR_SWITCHES.index(key), value
+        if key not in names:
+            raise LiveError('The unit does not keep that parameter.')
+        index = names.index(key)
+        if param.get('kind') == 'switch':
+            if not isinstance(value, bool):
+                raise LiveError('Invalid switch value.')
+        else:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise LiveError('Invalid parameter value.')
+            low, high = param.get('min'), param.get('max')
+            if isinstance(low, (int, float)) and isinstance(high, (int, float)):
+                value = min(high, max(low, value))
+            value = int(round(value)) if param.get('whole') else float(value)
+        return index, value
+
+    def _remember_snapshot_value(self, block, key, index, value):
+        """Keep the current snapshot's record in step with an edit made on the unit's snapshot."""
+        current = self.state.get('snapshot', helix_blob.snapshot_index(self.sections))
+        position = self._grid_index_of(block)
+        if position is None:
+            return
+        if key == '@enabled':
+            helix_blob.set_snapshot_enabled(self.sections, current, block['dsp'], position, value)
+            return
+        record = helix_blob.snapshot_record(self.sections, block['dsp'], position, index)
+        if record is not None:
+            helix_blob.set_snapshot_value(self.sections, current, record['row'], value)
+
     def _live_set_value(self, block, request):
         key, value, phase = request.get('key'), request.get('value'), request.get('phase', 'single')
         model = self.catalog.get('models', {}).get(block.get('model'), {})
@@ -363,6 +528,7 @@ class LiveSession(workbench_demo.DemoSession):
                 return self._notice('Bypass is not available for this block.')
             helix_blob.set_block_enabled(entry, value)
             block['enabled'] = value
+            self._remember_snapshot_value(block, key, None, value)
         elif key == '@stereo':
             if not model.get('stereo') or not isinstance(value, bool):
                 return self._notice('There is no Mono/Stereo choice for this model.')
@@ -372,36 +538,16 @@ class LiveSession(workbench_demo.DemoSession):
             entry[helix_blob.K_BODY][helix_blob.K_BODY_MODEL][helix_blob.K_MODEL_ID] = model_id
             block['stereo'] = value
         else:
-            param = next((item for item in model.get('params', []) if item.get('id') == key), None)
-            if param is None:
-                return self._notice('That parameter is not on this model.')
-            if key in GRAMMAR_SWITCHES:
-                if not isinstance(value, bool):
-                    return self._notice('Invalid switch value.')
-                names = self.parameters_of(helix_blob.block_model(entry))
-                index = len(names) + GRAMMAR_SWITCHES.index(key)
-            else:
-                names = self.parameters_of(helix_blob.block_model(entry))
-                if key not in names:
-                    return self._notice('The unit does not keep that parameter.')
-                index = names.index(key)
-                if param.get('kind') == 'switch':
-                    if not isinstance(value, bool):
-                        return self._notice('Invalid switch value.')
-                else:
-                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-                        return self._notice('Invalid parameter value.')
-                    low, high = param.get('min'), param.get('max')
-                    if isinstance(low, (int, float)) and isinstance(high, (int, float)):
-                        value = min(high, max(low, value))
-                    if param.get('whole'):
-                        value = int(round(value))
-                    else:
-                        value = float(value)
+            try:
+                index, value = self._param_unit_value(block, key, value)
+            except LiveError as error:
+                return self._notice(str(error))
+            names = self.parameters_of(helix_blob.block_model(entry))
             values = helix_blob.block_values(entry)
             while len(values) <= index:
                 values.append(False if index >= len(names) else 0.0)
             helix_blob.set_block_value(entry, index, value)
+            self._remember_snapshot_value(block, key, index, value)
         block.setdefault('values', {})[key] = value
         if phase in (None, 'single', 'end'):
             self._push(previous if phase != 'end' else None)
@@ -484,8 +630,9 @@ class LiveSession(workbench_demo.DemoSession):
             return self._notice('That block is not in the unit’s preset.')
         previous = self.blob
         grid[index] = helix_blob.empty_slot()
-        self.state['blocks'] = [item for item in self.state['blocks'] if self._identity(item) != self._identity(block)]
-        self.snapshot_values = self._device_snapshots(self.state['blocks'])
+        if block.get('path') == 1:
+            self._lane_b_empty(block['dsp'])
+        self.state['blocks'] = self._device_blocks()
         if self.state.get('selected') == {'dsp': block['dsp'], 'id': block['id']}:
             self.state['selected'] = None
         self._push(previous)
@@ -516,14 +663,11 @@ class LiveSession(workbench_demo.DemoSession):
         if helix_blob.is_block(grid[index]):
             return self._notice('That place is taken: pick an empty place in the chain.')
         previous = self.blob
+        if lane == 1:
+            self._lane_b_ready(dsp, place)
         grid[index] = helix_blob.new_block(model_id, kind, values, enabled=True)
-        block = {'dsp': dsp, 'id': f'block{lane * helix_blob.BLOCKS_PER_LANE + place}', 'model': symbol,
-                 'position': place, 'path': lane, 'enabled': True, 'values': self._block_values(model_id, grid[index])}
-        variants = variant_of(self.symbol_of(model_id))[1]
-        if variants is not None:
-            block['stereo'] = variants
-        self.state['blocks'].append(block)
-        self.state['selected'] = {'dsp': dsp, 'id': block['id']}
+        self.state['blocks'] = self._device_blocks()
+        self.state['selected'] = {'dsp': dsp, 'id': f'block{lane * helix_blob.BLOCKS_PER_LANE + place}'}
         self._push(previous)
         self._refresh()
         return self._messages()
@@ -543,10 +687,275 @@ class LiveSession(workbench_demo.DemoSession):
         if helix_blob.is_block(grid[target]):
             return self._notice('That place is taken: pick an empty place in the chain.')
         previous = self.blob
+        was_lane_b = block.get('path') == 1
+        if lane == 1:
+            self._lane_b_ready(block['dsp'], place)
         grid[target], grid[source] = grid[source], helix_blob.empty_slot()
-        block['path'], block['position'] = lane, place
-        block['id'] = f'block{lane * helix_blob.BLOCKS_PER_LANE + place}'
-        self.state['selected'] = {'dsp': block['dsp'], 'id': block['id']}
+        if was_lane_b and lane == 0:
+            self._lane_b_empty(block['dsp'])
+        self.state['blocks'] = self._device_blocks()
+        self.state['selected'] = {'dsp': block['dsp'], 'id': f'block{lane * helix_blob.BLOCKS_PER_LANE + place}'}
+        self._push(previous)
+        self._refresh()
+        return self._messages()
+
+    def _live_endpoint(self, value):
+        """Where a path's input takes its signal / its output sends it: {dsp, id: inputA|inputB|outputA|outputB,
+        value: the route word} (@input / @output in HX Edit's own terms)."""
+        block = self._find_block(value, chain_only=False) if isinstance(value, dict) else None
+        if block is None or block.get('id') not in ('inputA', 'inputB', 'outputA', 'outputB'):
+            return self._notice('The unit’s input or output was not found.')
+        route = value.get('value')
+        kind = 'input' if block['id'].startswith('input') else 'output'
+        limit = len(self.catalog.get(kind + 's') or [])
+        if isinstance(route, bool) or not isinstance(route, int) or not 0 <= route < limit:
+            return self._notice('That route is not in the local HX Edit catalog.')
+        if block.get(kind) == route:
+            return self._messages()
+        previous = self.blob
+        split_body, join_body, _split_node, _join_node, grid = self._routing_bodies(block['dsp'])
+        if block['id'] == 'inputA':
+            grid[0].setdefault(helix_blob.K_BODY, {})[INPUT_ROUTE] = route
+        elif block['id'] == 'outputA':
+            grid[9].setdefault(helix_blob.K_BODY, {})[OUTPUT_ROUTE] = route
+        elif block['id'] == 'inputB':
+            body = split_body.get(SPLIT_INPUT)
+            if not isinstance(body, dict):
+                body = {}
+                split_body[SPLIT_INPUT] = body
+            body[INPUT_ROUTE] = route
+        else:
+            body = join_body.get(JOIN_OUTPUT)
+            if not isinstance(body, dict):
+                body = {}
+                join_body[JOIN_OUTPUT] = body
+            body[OUTPUT_ROUTE] = route
+        block[kind] = route
+        self._push(previous)
+        self._refresh()
+        return self._messages()
+
+    def _live_route(self, value):
+        """Give lane B an input or an output of its own, or put the split / the mixer back: {dsp, id: split|join|
+        inputB|outputB}. The split's flag is its body key 18, the mixer's match it (see _topology_word)."""
+        if not isinstance(value, dict):
+            return self._notice('Invalid routing request.')
+        dsp, ident = value.get('dsp'), value.get('id')
+        if dsp not in helix_blob.SECTION_DSP or ident not in ('split', 'join', 'inputB', 'outputB'):
+            return self._notice('The routing node is not in the unit’s preset.')
+        word = self._topology_word(dsp)
+        if 'B' not in word:
+            return self._notice('Add a parallel lane before changing this routing.')
+        split_body, join_body, split_node, join_node, grid = self._routing_bodies(dsp)
+        if ident == 'split' and not word.startswith('S'):
+            return self._messages()
+        if ident == 'inputB' and word.startswith('S'):
+            return self._messages()
+        if ident == 'join' and not word.endswith('J'):
+            return self._messages()
+        if ident == 'outputB' and word.endswith('J'):
+            return self._messages()
+        previous = self.blob
+        if ident == 'split':                      # (give lane B its own input: the split is no longer there)
+            split_body[ROUTE_BRANCH] = False
+            split_node[13] = 0
+            # (the unit only takes a lane B with a source: keep the input it would have got from lane A, or the
+            #  first input, when it had none; a path already fed from path 1 may keep its own input word 0)
+            lane_input = split_body.get(SPLIT_INPUT)
+            if not isinstance(lane_input, dict):
+                lane_input = {}
+                split_body[SPLIT_INPUT] = lane_input
+            if _route_input(lane_input) == 0:
+                fallback = _route_input(grid[0].get(helix_blob.K_BODY) or {})
+                if fallback == 0 and not self._fed_from_path_1(dsp):
+                    fallback = 1
+                if fallback:
+                    lane_input[INPUT_ROUTE] = fallback
+        elif ident == 'inputB':                   # (put the split back: lane B splits off lane A again)
+            split_body[ROUTE_BRANCH] = True
+            split_node[13] = 1                    # (the unit's own default for a split that comes back)
+        elif ident == 'join':                     # (give lane B its own output: the mixer is no longer there)
+            join_body[ROUTE_BRANCH] = False
+            join_node[13] = 0
+            lane_output = join_body.get(JOIN_OUTPUT)
+            if not isinstance(lane_output, dict):
+                lane_output = {}
+                join_body[JOIN_OUTPUT] = lane_output
+            if _route_output(lane_output) == 0:
+                lane_output[OUTPUT_ROUTE] = _route_output(grid[9].get(helix_blob.K_BODY) or {}) or 1
+        else:                                     # (put the mixer back: lane B mixes into lane A again)
+            join_body[ROUTE_BRANCH] = True
+            join_node[13] = helix_blob.BLOCKS_PER_LANE
+        self.state['blocks'] = self._device_blocks()
+        self._push(previous)
+        self._refresh()
+        return self._messages()
+
+    def _fed_from_path_1(self, dsp):
+        """Whether this DSP's path is fed by the first path's output (HX Edit's Path 2A / 2B / 2A+B route word)."""
+        if dsp != 1:
+            return False
+        try:
+            first = helix_blob.grid(self.sections, 0)[9].get(helix_blob.K_BODY) or {}
+        except helix_blob.BlobError:
+            return False
+        return _route_output(first) in (2, 3, 4)
+
+    def _live_split_type(self, value):
+        """Change the split's model: {dsp, symbol}, one of HX Edit's Split Y, A/B, Crossover, Dynamic."""
+        if not isinstance(value, dict):
+            return self._notice('Invalid splitType parameter.')
+        dsp, symbol = value.get('dsp'), value.get('symbol')
+        if dsp not in helix_blob.SECTION_DSP or not isinstance(symbol, str) or symbol not in SPLIT_SYMBOLS:
+            return self._notice('The split model is not in the catalog.')
+        block = next((item for item in self.state['blocks'] if item.get('dsp') == dsp and item.get('id') == 'split'), None)
+        if block is None or not self._topology_word(dsp).startswith('S'):
+            return self._notice('There is no split on this DSP.')
+        if block.get('model') == symbol:
+            return self._messages()
+        model_id = self.by_symbol.get(symbol)
+        if model_id is None or self.symbol_of(model_id) != symbol:
+            return self._notice('The unit has no such split model.')
+        values = self._new_model_values(model_id, symbol)
+        if values is None:
+            return self._notice('The live session cannot place that split model yet.')
+        previous = self.blob
+        split_body, _join_body, split_node, _join_node, _grid = self._routing_bodies(dsp)
+        split_node[8] = model_id
+        bundle = split_node.get(7) if isinstance(split_node.get(7), dict) else {}
+        bundle[helix_blob.K_COUNT] = len(values)
+        bundle[helix_blob.K_COUNT_SHORT] = len(values)
+        bundle[helix_blob.K_VALUES] = values
+        split_node[7] = bundle
+        self.state['blocks'] = self._device_blocks()
+        self._push(previous)
+        self._refresh()
+        return self._messages()
+
+    def _live_move_split(self, value):
+        """Move the split or the mixer along lane A: {dsp, id: split|join, place: gap 0..8}. The split stays before
+        the lane B blocks and the mixer after them, and the split before the mixer (the demo's own rule)."""
+        if not isinstance(value, dict):
+            return self._notice('Invalid moveSplit parameter.')
+        dsp, ident, place = value.get('dsp'), value.get('id'), value.get('place')
+        if dsp not in helix_blob.SECTION_DSP or ident not in ('split', 'join') or isinstance(place, bool) \
+                or not isinstance(place, int) or not 0 <= place <= helix_blob.BLOCKS_PER_LANE:
+            return self._notice('Invalid split or mixer position.')
+        if ident == 'split' and place == 0:
+            return self._notice('The split must sit at gap 1 or later.')   # (the unit normalizes 0 to 1)
+        word = self._topology_word(dsp)
+        if (ident == 'split' and not word.startswith('S')) or (ident == 'join' and not word.endswith('J')):
+            return self._notice(f'Node {ident} is not in this DSP.')
+        node = next((item for item in self.state['blocks'] if item.get('dsp') == dsp and item.get('id') == ident), None)
+        if node is None:
+            return self._notice(f'Node {ident} is not in this DSP.')
+        if node.get('position') == place:
+            return self._messages()
+        split = next((item for item in self.state['blocks'] if item.get('dsp') == dsp and item.get('id') == 'split'), None)
+        join = next((item for item in self.state['blocks'] if item.get('dsp') == dsp and item.get('id') == 'join'), None)
+        split_pos = place if ident == 'split' else (split['position'] if word.startswith('S') and split else 0)
+        join_pos = place if ident == 'join' else (join['position'] if word.endswith('J') and join else helix_blob.BLOCKS_PER_LANE)
+        lane_b = [item['position'] for item in self.state['blocks'] if item.get('dsp') == dsp
+                  and item.get('path') == 1 and str(item.get('id', '')).startswith('block')]
+        if lane_b and (split_pos > min(lane_b) or join_pos < max(lane_b) + 1):
+            return self._notice('The split or mixer cannot straddle the lane B blocks.')
+        if split_pos >= join_pos:
+            return self._notice('The split must stay before the mixer.')
+        previous = self.blob
+        split_body, join_body, split_node, join_node, _grid = self._routing_bodies(dsp)
+        node_body = split_node if ident == 'split' else join_node
+        node_body[13] = place
+        node['position'] = place
+        self._push(previous)
+        self._refresh()
+        return self._messages()
+
+    def _live_snapshot(self, value):
+        count = len(self.state.get('snapshots') or [])
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < count:
+            return self._notice('Invalid snapshot.')
+        if value == self.state.get('snapshot', 0):
+            return self._messages()
+        previous = self.blob
+        try:
+            helix_blob.apply_snapshot(self.sections, value)
+        except helix_blob.BlobError as error:
+            return self._notice(str(error))
+        self.state['snapshot'] = value
+        self.state['blocks'] = self._device_blocks()
+        self.state['topology'] = [self._topology_word(dsp) for dsp in (0, 1)]
+        self.snapshot_values = self._device_snapshots(self.state['blocks'])
+        self._sync_selected()
+        self._push(previous)
+        self._refresh()
+        return self._messages()
+
+    def _live_snap_value(self, block, value):
+        if not isinstance(value, dict):
+            return self._notice('Invalid snapshot value.')
+        index = value.get('snapshot')
+        count = len(self.state.get('snapshots') or [])
+        if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < count:
+            return self._notice('The snapshot is not in the unit’s preset.')
+        if self.state.get('selected') != {'dsp': block['dsp'], 'id': block['id']}:
+            return self._notice('Select the block before editing its snapshots.')
+        key, new_value = value.get('key'), value.get('value')
+        current = self.state.get('snapshot', helix_blob.snapshot_index(self.sections))
+        position = self._grid_index_of(block)
+        previous = self.blob
+        if key == '@enabled':
+            model = self.catalog.get('models', {}).get(block.get('model'), {})
+            if not model.get('bypass') or not isinstance(new_value, bool):
+                return self._notice('Invalid bypass value.')
+            if not isinstance(position, int) or not helix_blob.set_snapshot_enabled(self.sections, index, block['dsp'], position, new_value):
+                return self._notice('The unit has no snapshot record for that block.')
+            if index == current:
+                entry = self._entry_of(block)
+                if entry is None:
+                    return self._notice('That block is not in the unit’s preset.')
+                helix_blob.set_block_enabled(entry, new_value)
+                block['enabled'] = new_value
+        else:
+            try:
+                param_index, new_value = self._param_unit_value(block, key, new_value)
+            except LiveError as error:
+                return self._notice(str(error))
+            if not isinstance(position, int):
+                return self._notice('The unit has no snapshot record for that parameter.')
+            record = helix_blob.snapshot_record(self.sections, block['dsp'], position, param_index)
+            if record is None:
+                return self._notice('That parameter is not moved by snapshots on this preset.')
+            if not helix_blob.set_snapshot_value(self.sections, index, record['row'], new_value):
+                return self._notice('The unit has no snapshot record for that parameter.')
+            if index == current:
+                entry = self._entry_of(block)
+                if entry is None:
+                    return self._notice('That block is not in the unit’s preset.')
+                helix_blob.set_block_value(entry, param_index, new_value)
+                block.setdefault('values', {})[key] = new_value
+        self._push(previous)
+        self._refresh()
+        return self._messages()
+
+    def _live_rename(self, value):
+        if not isinstance(value, dict):
+            return self._notice('Invalid rename.')
+        if value.get('what') != 'snapshot':
+            return self._notice('Only snapshot names can be changed in the live session.')
+        index, name = value.get('index'), value.get('name')
+        count = len(self.state.get('snapshots') or [])
+        if (isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < count
+                or not isinstance(name, str) or not 1 <= len(name) <= 10
+                or not all(0x20 <= ord(char) < 0x7f for char in name) or name != name.rstrip()):
+            return self._notice('Invalid snapshot name.')
+        if self.state['snapshots'][index] == name:
+            return self._messages()
+        previous = self.blob
+        try:
+            helix_blob.set_snapshot_name(self.sections, index, name)
+        except helix_blob.BlobError as error:
+            return self._notice(str(error))
+        self.state['snapshots'][index] = name
         self._push(previous)
         self._refresh()
         return self._messages()
@@ -627,6 +1036,23 @@ class LiveSession(workbench_demo.DemoSession):
             return self._live_move(value)
         if name == 'tempo':
             return self._live_tempo(value)
+        if name == 'endpoint':
+            return self._live_endpoint(value)
+        if name == 'route':
+            return self._live_route(value)
+        if name == 'splitType':
+            return self._live_split_type(value)
+        if name == 'moveSplit':
+            return self._live_move_split(value)
+        if name == 'snapshot':
+            return self._live_snapshot(value)
+        if name == 'snapValue':
+            block = self._find_block(value)
+            if block is None:
+                return self._notice('The block is not in the unit’s preset.')
+            return self._live_snap_value(block, value)
+        if name == 'rename':
+            return self._live_rename(value)
         if name == 'preset':
             return self._live_preset(value)
         if name == 'reload':
@@ -636,7 +1062,9 @@ class LiveSession(workbench_demo.DemoSession):
             return self.reload()
         if name == 'save':
             return self._notice('Saving to the unit is not available in the live session yet.')
-        if name in ('snapshot', 'snapValue', 'rename', 'splitType', 'moveSplit', 'capture', 'ir', 'endpoint', 'route', 'assign'):
+        if name == 'library':
+            return self._notice('The live Workbench does not read the unit’s NAM captures or IR slots yet.')
+        if name in ('capture', 'ir', 'assign'):
             return self._notice('That change is not available in the live session yet.')
         if name == 'floor':
             return [{'type': 'floor', 'floor': {'live': True, 'packs': [], 'choice': None,
@@ -644,12 +1072,42 @@ class LiveSession(workbench_demo.DemoSession):
         return super()._handle(request)
 
     def device_status(self):
-        """What the page's live banner shows: the unit, its preset and whether it has unsaved changes."""
-        return {'live': True, 'name': self.current_preset.get('name', ''),
+        """What the page's live banner shows: the unit, its preset and whether it has unsaved changes. The page asks
+        every 5 s, so this also takes the unit's own state again when it changed (a preset switched or a knob turned
+        on the Floor itself, or a write of ours the unit normalized)."""
+        try:
+            self._poll_unit()
+        except Exception as error:                                    # (the unit unplugged, gone busy, …)
+            return {'live': False, 'error': str(error)}
+        return {'live': True, 'model': self.model, 'name': self.current_preset.get('name', ''),
                 'preset': self.current_preset.get('preset', 0), 'setlist': self.current_preset.get('setlist', 0),
                 'modified': bool(self.current_preset.get('modified'))}
 
+    def _poll_unit(self):
+        """Adopt what the unit says now when it is not what this session shows: a preset switched on the unit, a knob
+        turned on it, a preset name changed, or the unit's own reading after one of our 0x15 writes."""
+        with self._lock:
+            current = self.editor.current()
+            same_preset = ((current.get('setlist'), current.get('preset'), current.get('name'))
+                           == (self.current_preset.get('setlist'), self.current_preset.get('preset'),
+                               self.current_preset.get('name')))
+            if not same_preset:
+                self._undo_blobs.clear()
+                self._redo_blobs.clear()
+                self.current_preset = current
+                self.adopt(self.editor.edit_buffer())
+                return True
+            blob = self.editor.edit_buffer()
+            if blob != self.blob or bool(current.get('modified')) != bool(self.current_preset.get('modified')):
+                self.current_preset = current
+                self.adopt(blob)
+                return True
+        return False
+
     def close(self):
+        port = getattr(self.editor, 'port', None)
+        if port is not None and hasattr(port, 'stop_heartbeat'):
+            port.stop_heartbeat()
         try:
             self.editor.close()
         except Exception:
@@ -687,5 +1145,3 @@ def _has_block_values(entry):
     body = entry.get(helix_blob.K_BODY) if isinstance(entry, dict) else None
     values = body.get(helix_blob.K_BODY_VALUES) if isinstance(body, dict) else None
     return isinstance(values, dict) and isinstance(values.get(helix_blob.K_VALUES), list)
-
-

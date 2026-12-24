@@ -116,3 +116,81 @@ def test_the_snapshots_and_the_tempo_come_from_the_blob():
     assert blob.tempo(sections) == 120.0
     assert blob.snapshot_tempos(sections) == [120.0] * 8
     assert blob.snapshot_names({}) == [] and blob.tempo({}) == 0.0
+
+
+def _snapshot_sections():
+    sections = _sections()
+    grid = sections[0][22]
+    grid[1] = blob.new_block(2, 17, [0.35, 0.44], enabled=True)
+    enabled = [[False, True] for _ in range(blob.SNAPSHOT_ENABLED_ROWS)]
+    first = {0: True, 2: [[False, 0, 0.35]], 3: [list(row) for row in enabled],
+             4: 'ONE\0', 5: 120.0}
+    second = {0: True, 2: [[False, 0, 0.8]], 3: [list(row) for row in enabled],
+              4: 'TWO\0', 5: 120.0}
+    second[3][1] = [False, False]
+    sections[4] = [None] * blob.SNAPSHOT_PARAM_SLOTS
+    sections[4][0] = [{0: 0, 1: {0: 0, 5: 1, 6: {28: 0, 29: 0}}}]
+    sections[10] = {6: 0, 10: [first, second] + [dict(first) for _ in range(6)]}
+    return sections
+
+
+def test_a_snapshot_index_is_read_and_set():
+    sections = _snapshot_sections()
+    assert blob.snapshot_index(sections) == 0
+    blob.set_snapshot_index(sections, 1)
+    assert sections[10][6] == 1 and blob.snapshot_index(sections) == 1
+    assert blob.snapshot_index({}) == 0
+    for index in (-1, 8, True, '1'):
+        with pytest.raises(blob.BlobError):
+            blob.set_snapshot_index(sections, index)
+    with pytest.raises(blob.BlobError):
+        blob.set_snapshot_index({}, 0)
+
+
+def test_snapshot_records_point_at_grid_parameters():
+    sections = _snapshot_sections()
+    records = blob.snapshot_records(sections)
+    assert len(records) == 1
+    record = records[0]
+    assert (record['slot'], record['row'], record['dsp'], record['grid'], record['param']) == (0, 0, 0, 1, 0)
+    assert blob.snapshot_record(sections, 0, 1, 0) == record
+    assert blob.snapshot_record(sections, 0, 1, 1) is None
+    assert blob.snapshot_records({}) == []
+
+
+def test_snapshot_values_and_on_off_are_read_and_set():
+    sections = _snapshot_sections()
+    assert blob.snapshot_values(sections, 0) == {0: 0.35}
+    assert blob.snapshot_values(sections, 1) == {0: 0.8}
+    assert blob.set_snapshot_value(sections, 1, 0, 0.2) is True
+    assert blob.snapshot_values(sections, 1) == {0: 0.2}
+    assert blob.set_snapshot_value(sections, 1, 3, 0.2) is False
+    assert blob.set_snapshot_value(sections, 9, 0, 0.2) is False
+    assert blob.snapshot_enabled(sections, 0, 0, 1) is True
+    assert blob.snapshot_enabled(sections, 1, 0, 1) is False
+    assert blob.set_snapshot_enabled(sections, 1, 0, 1, True) is True
+    assert blob.snapshot_enabled(sections, 1, 0, 1) is True
+    assert blob.set_snapshot_enabled(sections, 0, 1, 0, False) is True     # DSP 2's own rows follow DSP 1's
+    assert blob.set_snapshot_enabled(sections, 0, 0, 20, True) is False
+    assert blob.snapshot_enabled(sections, 9, 0, 1) is None
+
+
+def test_a_snapshot_is_renamed_in_the_blob():
+    sections = _snapshot_sections()
+    blob.set_snapshot_name(sections, 1, 'Lead')
+    assert blob.snapshot_names(sections) == ['ONE', 'Lead'] + ['ONE'] * 6
+    with pytest.raises(blob.BlobError):
+        blob.set_snapshot_name(sections, 8, 'Lead')
+
+
+def test_recalling_a_snapshot_writes_its_values_and_on_off_into_the_grid():
+    sections = _snapshot_sections()
+    blob.apply_snapshot(sections, 1)
+    assert blob.snapshot_index(sections) == 1
+    entry = blob.grid(sections, 0)[1]
+    assert blob.block_enabled(entry) is False
+    assert blob.block_values(entry) == pytest.approx([0.8, 0.44])
+    blob.apply_snapshot(sections, 0)
+    assert blob.snapshot_index(sections) == 0
+    assert blob.block_enabled(entry) is True
+    assert blob.block_values(entry) == pytest.approx([0.35, 0.44])

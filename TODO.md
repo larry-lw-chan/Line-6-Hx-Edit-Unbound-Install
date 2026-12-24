@@ -10,7 +10,7 @@ never detected (the only live feature, `Live HX Edit NAM…`, is arm64-only and 
 machine is an Intel Mac, MacBookPro16,4). Decision taken: **make the Workbench a real live editor over USB**, writing
 only the unit's edit buffer (never its stored presets).
 
-## What is done (uncommitted, in the working tree)
+## What is done (committed in 850e0f3)
 
 | File | State |
 |---|---|
@@ -25,6 +25,47 @@ only the unit's edit buffer (never its stored presets).
 
 Cleanup already done: a duplicated ~208-line block that an interrupted run had appended to `floor_usb.py` was removed
 (the second copy was shadowing the first; `Editor.close` was the stale one).
+
+## Resumed 2026-12-24 (committed on top of 850e0f3)
+
+- **1. Banner names the unit** — done: `LiveSession.model` from the link's product id (`PRODUCTS`), included in
+  `device_status()`; the page's `status.model || 'Helix'` now reads `Helix Floor`.
+- **2. Snapshots** — done: `helix_blob` reads/writes the current snapshot (section 10 key 6), each snapshot's value rows
+  (key 2) through the section 4 parameter records, its on/off rows (key 3, 40 of them, DSP 0 then DSP 1), renames, and
+  `apply_snapshot` recalls a snapshot into the grid. `floor_live` handles `snapshot`, `snapValue` (values and `@enabled`,
+  the selected block only) and snapshot `rename`; a normal edit also keeps the current snapshot's record in step; the
+  state's snapshot index now comes from the blob. Verified on the Floor: recall 0→1→0 round trips.
+- **3. Routing ends** — done: `endpoint` (inputA/B, outputA/B route words), `route` (lane B's own input/output ↔ the
+  split/mixer), `splitType`, `moveSplit`. The topology word is now derived from the split's and mixer's body key 18
+  (and lane B blocks), not only from blocks. Adding/moving a block onto lane B opens the split and mixer round it (or
+  widens the existing ones); removing/moving the last lane B block collapses back to `A`. Verified on the Floor.
+
+- **5. Captures and IR slots (minimal)** — done: the live session no longer seeds the demo library (`_seed_library`
+  returns {}), its library view has an empty row list plus a problem line ("The live Workbench does not read the unit’s
+  NAM captures or IR slots yet."), and the `library` ask answers with that same notice (`capture`/`ir` already said
+  "not available in the live session yet"). Reading the unit's IR store over 0x0B/0x0C (`nam_inventory.py`) is still
+  future work.
+- **6. Hardware-side sync** — done: `device_status()` (the page polls `/api/live` every 5 s) calls `_poll_unit`: it
+  reads 0x17 + 0x16, and adopts the unit's state when the setlist/preset/name changed (clearing undo/redo), or when
+  the edit buffer differs from what the session shows (a knob moved on the unit, or the unit normalized our write).
+  A USB error becomes `{'live': False, 'error': …}` so the banner says NOT CONNECTED. Verified on the Floor: a preset
+  switch 0→1 was adopted, and a direct edit-buffer edit (FcLow 435 → 0.123) showed in the state after `device_status()`.
+  **Found on the way**: the unit drops its MessagePort streams after ~4 s without a heartbeat, and the old code only
+  sent heartbeats while some request was polling — after 5 s idle the first `/api/live` poll timed out and the banner
+  said NOT CONNECTED. Fix: `Port.lock` (all port I/O, the stream frame + sequence number included), `Port.
+  start_heartbeat()/stop_heartbeat()` (a small daemon thread calls `poll(50)` every 0.4 s), started by `LiveSession`
+  (not by `Editor` itself, so the floor_usb tests stay deterministic) and stopped by `LiveSession.close()` /
+  `Editor.close()`. `test_the_port_heartbeat_keeps_the_streams_alive` covers it. Idle 5 s on the Floor now stays LIVE.
+- **7. Electron window check** — done in a checkout: `npx electron . --remote-debugging-port=9222` (CUA had no
+  Accessibility/Screen Recording permission; the page was read through CDP instead). Banner:
+  `LIVE · Helix Floor · setlist 1 preset 1 · US Double Nrm`; state 20 blocks, topology A/A, snapshot 0, 8 snapshots,
+  captures/IRs 0. `ask('set', …FcLow 400…)` on the page → state 400, banner `· edited`, `/api/live` live:true
+  modified:true. The menu's reload expression (chrome.webview.postMessage `{"name":"reload"}`) → undoAt 1→0 and the
+  state re-read (the edited block0 still FcLow 400). After closing the app a direct 0x16 read showed FcLow 400,
+  modified:true; then loaded preset 0 to restore (US Double Nrm, modified:false).
+
+Tests: the four live files now 66 pass; full pytest 1202 passed, 8 failed (the known baseline), 49 skipped; `npm test`
+43 pass. Docs updated (`docs/README-MACOS.md`, `docs/CHANGES.md`).
 
 ## Verified against the real unit (Intel Mac, Helix Floor on USB, HX Edit closed)
 
@@ -82,27 +123,16 @@ The 9 failures are the known baseline, not ours: `test_device_connection_watch.p
 
 ## Open items (in the order I would take them)
 
-1. **Banner names the unit** — `floor_live.LiveSession.device_status()` returns no `model`, and the page's script reads
-   `status.model || 'Helix'`. `floor_usb.detect()`/`devices()` already know the product name ("Helix Floor" / "Helix
-   LT"); carry it into `LiveSession` and add it to `device_status()` so the banner matches what `docs/README-MACOS.md`
-   promises (`LIVE · Helix Floor · setlist 1 preset 1 · US Double Nrm`).
-2. **Snapshots** — `snapshot`, `snapValue` and the snapshot names in the blob (`_device_snapshots` reads them back
-   only); needs the blob's snapshot value sections located the way `hx_ctl.py` writes values, and a guard test.
-3. **Routing ends** — `endpoint`, `route`, `splitType`, `moveSplit` (`@input`/`@output` route words, the split/join
-   models). `_route_input`/`_route_output` already read them out; writing them back is the missing half.
-4. **Save to the unit** — `save` currently answers with a notice ("not available in the live session yet"). It needs
-   HX Edit's own save command; it writes flash, so it wants an explicit confirmation in the page and a test that never
-   sends it.
-5. **Captures and IR slots** — `capture`, `ir`, `library` asks: the live session has no capture slots in its state yet
-   (the demo seeds sample entries). Needs reading the unit's IR store over `0x0B`/`0x0C` (see `nam_inventory.py`) or
-   at least reporting none.
-6. **Hardware-side changes** — the session re-reads the edit buffer on `reload` only; polling `/api/live` every 5 s
-   shows `modified` but a preset switched on the Floor's own footswitches/knobs is not picked up. Consider reading
-   `0x17` on a timer and re-syncing.
-7. **Electron window check** — launch `npm start` with the Floor connected and HX Edit closed, confirm the banner, a
-   knob edit that the Floor audibly follows, and **File → Reload From Helix Floor**.
-8. **Commit** — nothing is committed yet. Review `git status` (the pre-existing untracked `lib_backup/` is not ours;
-   `lib/` shows as deleted and was already so before this work) and commit the live session with its tests and docs.
+1. **Save to the unit** — `save` still answers with a notice ("not available in the live session yet"). Lead found
+   2026-12-24 in the community Helix protocol projects: opcode **71 (0x47) SAVE_PRESET** with
+   `{107: setlist, 108: preset, 109: name + NUL}` on the same data/editor channel (the 0x14–0x17 opcodes there match
+   ours exactly): `openhx/docs/protocol/presets/edit.md` and `tonepush/crates/hx-proto/src/rpc.rs` (tonepush's
+   hx-usb supports the Helix Floor 3.80; openhx's doc itself says validated on HX Stomp only). **Not sent to this
+   Floor** — it is a flash write. Before doing it: an explicit confirmation in the page (the Save button / Ctrl+S
+   calls `ask('save')` with no dialog today), a ~750 ms settle after the reply (tonepush's `settle_flash`), and a
+   test that never sends it. If the command is wrong, do not guess on the unit.
+2. **Commit** — done (the commit that carries this TODO). `git status` should be clean except the pre-existing
+   untracked `lib_backup/`.
 
 ## Notes for tomorrow's self
 
@@ -113,3 +143,14 @@ The 9 failures are the known baseline, not ours: `test_device_connection_watch.p
   `backend/tests/test_workbench*.py` file before rewriting a block they cover.
 - Tests never touch the player's data (`backend/tests/conftest.py` isolates `LOCALAPPDATA` and `HX_EDIT_NAM_*`); the
   new tests use a fake link/editor, so no hardware is needed for pytest.
+- **The unit normalizes some 0x15 writes** — always read the edit buffer back when verifying. Found 2026-12-24:
+  - topology is the split's / mixer's body key **18** (True = the node is there), combined with whether lane B has
+    blocks: `SABJ`, `SAB`, `ABJ`, `AB`, else `A`;
+  - removing the split (own input) or mixer (own output) only sticks when lane B has a route: the unit restores the
+    node when `inputB`/`outputB` is 0 (inputB 0 is accepted only when path 1 feeds path 2: path 1 always; path 2 when
+    path 1's output A is 2, 3 or 4). `route` therefore copies inputA's/outputA's route into a zero lane B route (or
+    uses 1 = Multi); this matches the presets on the unit (e.g. Stereo Mixer: inB 11, outB 1);
+  - a present split at gap 0 is normalized to **1** (even with a lane B block at place 0); `route` puts a returning
+    split at 1 and `moveSplit` refuses 0 for the split. When lane B opens at place 0, `_lane_b_ready` uses split 1 and
+    join 2. `moveSplit`'s demo-style straddle rule is slightly stricter than the unit in that edge case;
+  - after an accepted write the unit can renumber things (it rewrote a preset's section 3 names once); read back.

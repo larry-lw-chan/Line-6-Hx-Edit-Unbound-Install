@@ -42,9 +42,19 @@ K_COUNT, K_COUNT_SHORT, K_VALUES = 2, 3, 4
 # such presets in a row hang it. (helix-lt-nam's hx_ctl.py, on an HX Stomp, 2026-10.)
 SHORT_COUNT_KINDS = frozenset({8, 9, 15, 16})
 
-# snapshots: section 10 key 10 is the eight of them, each {0: on, 4: name, 5: tempo, 11, 12, 14, …}
+# snapshots: section 10 key 10 is the eight of them, each {0: on, 2: values, 3: on/off, 4: name, 5: tempo, …};
+# section 10 key 6 is the snapshot that is on. Snapshot values are rows [flag, row index or 64, value] in key 2,
+# indexed by the records in section 4 (20 slots): each [{0: row index, 1: {0: slot, 5: grid index,
+# 6: {28: DSP, 29: parameter index}, …}}]. Snapshot on/off is a row per grid place (DSP 0 then DSP 1, 20 each) in key 3,
+# [flag, enabled]. Recalling a snapshot writes its on/off and its values into the grid.
 K_SNAPSHOTS = 10
-SNAPSHOT_NAME, SNAPSHOT_TEMPO = 4, 5
+K_SNAPSHOT_CURRENT = 6
+SNAPSHOT_VALUES, SNAPSHOT_ENABLED, SNAPSHOT_NAME, SNAPSHOT_TEMPO = 2, 3, 4, 5
+SNAPSHOT_ROW_EMPTY = 64
+SNAPSHOT_ENABLED_ROWS = 40
+SNAPSHOT_PARAM_SLOTS = 20
+SECTION_SNAPSHOT_PARAMS = 4
+K_SNAPSHOT_PARAM_DSP, K_SNAPSHOT_PARAM_INDEX = 28, 29
 K_TEMPO = 16                              # section 5 key 16: the preset's tempo
 
 
@@ -247,3 +257,161 @@ def snapshot_tempos(sections: dict) -> list:
         value = snapshot.get(SNAPSHOT_TEMPO) if isinstance(snapshot, dict) else None
         out.append(float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None)
     return out
+
+
+def _snapshot_section(sections: dict) -> dict:
+    section = sections.get(10) if isinstance(sections.get(10), dict) else {}
+    return section if isinstance(section.get(K_SNAPSHOTS), list) else {}
+
+
+def _snapshot_entry(sections: dict, index: int) -> dict | None:
+    entries = _snapshot_section(sections).get(K_SNAPSHOTS) or []
+    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(entries):
+        return None
+    entry = entries[index]
+    return entry if isinstance(entry, dict) else None
+
+
+def snapshot_index(sections: dict) -> int:
+    """The snapshot that is on (section 10 key 6), 0 when the blob does not say."""
+    section = sections.get(10) if isinstance(sections.get(10), dict) else {}
+    value = section.get(K_SNAPSHOT_CURRENT)
+    entries = _snapshot_section(sections).get(K_SNAPSHOTS) or []
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < max(len(entries), 1):
+        return value
+    return 0
+
+
+def set_snapshot_index(sections: dict, index: int) -> None:
+    section = sections.get(10)
+    if not isinstance(section, dict):
+        raise BlobError('the preset has no snapshot section')
+    entries = _snapshot_section(sections).get(K_SNAPSHOTS) or []
+    if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < max(len(entries), 1):
+        raise BlobError('no snapshot %r' % (index,))
+    section[K_SNAPSHOT_CURRENT] = index
+
+
+def set_snapshot_name(sections: dict, index: int, name: str) -> None:
+    """Rename a snapshot in the edit buffer: the unit keeps the name as text with a NUL after it."""
+    snapshot = _snapshot_entry(sections, index)
+    if snapshot is None:
+        raise BlobError('no snapshot %r' % (index,))
+    snapshot[SNAPSHOT_NAME] = str(name) + '\0'
+
+
+def snapshot_records(sections: dict) -> list:
+    """The snapshot-controlled parameter records of section 4: [{slot, row, dsp, grid, param, inner}]."""
+    records = []
+    slots = sections.get(SECTION_SNAPSHOT_PARAMS)
+    if not isinstance(slots, list):
+        return records
+    for slot, entry in enumerate(slots):
+        if not isinstance(entry, list) or not entry or not isinstance(entry[0], dict):
+            continue
+        outer = entry[0]
+        inner = outer.get(1)
+        if not isinstance(inner, dict):
+            continue
+        address = inner.get(6)
+        grid_index, row = inner.get(5), outer.get(0)
+        if not isinstance(address, dict) or not isinstance(grid_index, int) or isinstance(grid_index, bool) \
+                or not isinstance(row, int) or isinstance(row, bool):
+            continue
+        dsp = address.get(K_SNAPSHOT_PARAM_DSP, 0)
+        param = address.get(K_SNAPSHOT_PARAM_INDEX)
+        if isinstance(dsp, bool) or not isinstance(dsp, int) or not dsp in SECTION_DSP \
+                or isinstance(param, bool) or not isinstance(param, int):
+            continue
+        records.append({'slot': slot, 'row': row, 'dsp': dsp, 'grid': grid_index, 'param': param,
+                        'inner': inner})
+    return records
+
+
+def snapshot_record(sections: dict, dsp: int, grid_index: int, param: int) -> dict | None:
+    """The section 4 record for a parameter of a block at a grid place, or None."""
+    return next((record for record in snapshot_records(sections)
+                 if record['dsp'] == dsp and record['grid'] == grid_index and record['param'] == param), None)
+
+
+def snapshot_values(sections: dict, index: int) -> dict:
+    """{row index: value} for one snapshot (section 10 key 10's key 2 rows)."""
+    snapshot = _snapshot_entry(sections, index)
+    rows = snapshot.get(SNAPSHOT_VALUES) if snapshot else None
+    out = {}
+    for row in rows or []:
+        if isinstance(row, list) and len(row) >= 2 and isinstance(row[1], int) and not isinstance(row[1], bool) \
+                and row[1] != SNAPSHOT_ROW_EMPTY:
+            out[row[1]] = row[2] if len(row) > 2 else None
+    return out
+
+
+def set_snapshot_value(sections: dict, index: int, row_index: int, value) -> bool:
+    """One snapshot's value for a section 4 record (its row index), or False when the blob has no such row."""
+    snapshot = _snapshot_entry(sections, index)
+    rows = snapshot.get(SNAPSHOT_VALUES) if snapshot else None
+    if not isinstance(rows, list):
+        return False
+    row = next((item for item in rows if isinstance(item, list) and len(item) >= 3
+                and isinstance(item[1], int) and not isinstance(item[1], bool) and item[1] == row_index), None)
+    if row is None:
+        return False
+    row[2] = value
+    return True
+
+
+def _snapshot_enabled_row(sections: dict, index: int, dsp: int, grid_index: int):
+    snapshot = _snapshot_entry(sections, index)
+    rows = snapshot.get(SNAPSHOT_ENABLED) if snapshot else None
+    if dsp not in SECTION_DSP or isinstance(grid_index, bool) or not isinstance(grid_index, int) \
+            or not 0 <= grid_index < GRID_SIZE:
+        return None
+    at = dsp * GRID_SIZE + grid_index
+    if not isinstance(rows, list) or not 0 <= at < len(rows):
+        return None
+    row = rows[at]
+    return row if isinstance(row, list) and len(row) >= 2 else None
+
+
+def snapshot_enabled(sections: dict, index: int, dsp: int, grid_index: int) -> bool | None:
+    """The block at a grid place's on/off in one snapshot (key 3), or None when the blob has no row."""
+    row = _snapshot_enabled_row(sections, index, dsp, grid_index)
+    return bool(row[1]) if row is not None else None
+
+
+def set_snapshot_enabled(sections: dict, index: int, dsp: int, grid_index: int, enabled: bool) -> bool:
+    """Set a block's on/off in one snapshot's key 3 row; False when the blob has no such row."""
+    row = _snapshot_enabled_row(sections, index, dsp, grid_index)
+    if row is None:
+        return False
+    row[1] = bool(enabled)
+    return True
+
+
+def apply_snapshot(sections: dict, index: int) -> None:
+    """Make the grid show one snapshot: its index, its blocks' on/off and its snapshot-controlled values."""
+    set_snapshot_index(sections, index)
+    values = snapshot_values(sections, index)
+    for dsp in SECTION_DSP:
+        try:
+            entries = grid(sections, dsp)
+        except BlobError:
+            continue
+        for position, entry in enumerate(entries):
+            if is_block(entry):
+                enabled = snapshot_enabled(sections, index, dsp, position)
+                if enabled is not None:
+                    set_block_enabled(entry, enabled)
+    for record in snapshot_records(sections):
+        if record['row'] not in values:
+            continue
+        try:
+            entry = grid(sections, record['dsp'])[record['grid']]
+        except (BlobError, IndexError):
+            continue
+        if not is_block(entry):
+            continue
+        try:
+            set_block_value(entry, record['param'], values[record['row']])
+        except BlobError:
+            pass
