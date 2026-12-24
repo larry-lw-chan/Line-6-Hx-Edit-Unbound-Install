@@ -36,8 +36,8 @@
 
 <p align="center">
   <em>The TONE3000 Publishable Key stays in the app's Workbench menu, and a saved key is never shown again</em>
-  <img src="frontend/images/tone 3000 menu Key.jpg" alt="Menu Functional Tone3000 Api Key" width="900"><br>
-  <img src="frontend/images/tone 3000 Key.jpg" alt="Check API Key" width="900"><br>
+  <img src="frontend/images/tone3000-menu-key.jpg" alt="Menu Functional Tone3000 Api Key" width="900"><br>
+  <img src="frontend/images/tone3000-key.jpg" alt="Check API Key" width="900"><br>
 </p>
   
 ---
@@ -115,7 +115,7 @@ The app's source is the Electron frontend in [`frontend/`](frontend/) and the on
 The 9 converter files are in [`backend/lib/`](backend/lib/) and are staged as `lib/` beside `src/` in the packaged app.
 
 ```bash
-.venv/bin/python -m pytest -q              # 393 passed, 23 skipped (416 collected) on this Mac
+.venv/bin/python -m pytest -q              # 394 passed, 23 skipped (417 collected) on this Mac
 cd frontend && npm test                    # 40 Node tests
 bash frontend/scripts/build-macos.sh       # macOS .dmg
 python frontend/scripts/build-windows.py   # Windows NSIS .exe, run on Windows
