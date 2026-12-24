@@ -16,7 +16,8 @@ from zipfile import ZipFile
 from tone_browser import ROOT, SDK_ASSETS, browser_sdk, prepare_browser
 
 PLATFORM = ROOT.parent / 'platform' / 'windows'     # (the C# sources, NamLibrary.exe, the launchers)
-PACKAGING = ROOT.parent.parent / 'packaging' / 'windows'   # (setup.ps1, start.ps1, demo-workbench.ps1, the README)
+PACKAGING = ROOT.parent.parent / 'packaging' / 'windows'   # (setup.ps1, start.ps1, demo-workbench.ps1)
+DOCS = ROOT.parent.parent / 'docs'                        # (the README the package ships)
 from nam_sidebar import prepare_sidebar
 
 
@@ -102,7 +103,7 @@ def package_windows(version, worktree=False):
         for name in ASSET_FOLDERS:
             shutil.copytree(ROOT / name, app / name)
         shutil.copytree(PLATFORM, stage / 'platform' / 'windows')      # (the C# sources and NamLibrary.exe beside app/)
-        shutil.copyfile(PACKAGING / 'README.md', stage / 'README.md')
+        shutil.copyfile(DOCS / 'README-WINDOWS.md', stage / 'README.md')
         browser = app / 'build' / helper.parent.name
         browser.mkdir(parents=True)
         for name in (helper.name, *(Path(asset).name for asset in SDK_ASSETS)):

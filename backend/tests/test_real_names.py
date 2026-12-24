@@ -77,8 +77,8 @@ class RealNamesTests(unittest.TestCase):
         self.assertIn("elif choice == 'realNames':", launcher)
 
     def test_packaged_builds_carry_the_list(self):
-        for build in ('build-windows.py', 'build-macos.py'):
-            self.assertIn("'real_names.csv'", (ROOT / build).read_text(encoding='utf-8'), build)
+        # (the Electron bundle copies src/ whole, so build-windows.py's list is the one that names the file)
+        self.assertIn("'real_names.csv'", (ROOT / 'build-windows.py').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

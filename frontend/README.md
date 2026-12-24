@@ -4,9 +4,9 @@ The desktop app: the **Workbench** editor in its own window, with the app's own 
 backend beside it (`../backend`, one backend for Windows and macOS), and — on Apple Silicon — the **live HX Edit NAM**
 session. This is the repository's frontend; `../backend` is everything it runs.
 
-It carries a Python runtime of its own, so a player needs nothing but the app and Line 6 HX Edit 3.82. The shell scripts
-in `../packaging/` keep working as before; `packaging/macos/start-macos.sh --electron` opens this app when it is
-installed, or starts it from a checkout.
+It carries a Python runtime of its own, so a player needs nothing but the app and Line 6 HX Edit 3.82. On macOS this
+app is the whole product (the installer, the live session and the key window are all inside it); the script-based
+Windows app still lives in `../packaging/windows/` until this app takes Windows over too.
 
 ## What is inside
 
@@ -95,7 +95,7 @@ Needs:
 
 * **macOS 11 or newer**, Node 22 or newer and npm (`npm install` happens on the first build);
 * **uv** for the Python runtime (`curl -LsSf https://astral.sh/uv/install.sh | sh`) — it installs
-  python-build-standalone, the same runtime `backend/src/build-macos.py` bundles;
+  python-build-standalone, the runtime the app carries;
 * Xcode command line tools (`clang`, `codesign`) for the live session's TONE3000 pane;
 * network access the first time (runtime, wheels, Frida Gadget, electron-builder's tools).
 
@@ -119,7 +119,7 @@ runs with them. When electron-builder's own ranges move to patched versions, the
 ## The live HX Edit NAM session (Apple Silicon)
 
 **File → Live HX Edit NAM…** starts `backend/src/start-hx-edit-nam-macos.py` with the app's bundled runtime: it launches a
-private copy of HX Edit 3.82 with Frida Gadget and the TONE3000 pane, exactly as `packaging/macos/start-macos.sh --hx-edit` does.
+private copy of HX Edit 3.82 with Frida Gadget and the TONE3000 pane.
 Needs the pieces `scripts/bundle-backend.py` builds (`src/gadget.dylib`, `src/tone-browser-macos.dylib`), HX Edit 3.82
 in `/Applications/Line6/HX Edit.app`, and an Apple Silicon Mac. The menu item is disabled (with the reason shown) where
 it cannot run; the Workbench works on every Mac, Intel included.
@@ -131,8 +131,8 @@ Only `t3k_pub_…` keys are accepted, and a saved key is never shown again.
 ## Windows (secondary)
 
 The app is written to run on Windows too, but the Windows build is not finished: there is no Windows Python runtime
-bundler yet and the live HX Edit NAM session there is the Windows install in `../packaging/windows/` (WebView2), not
-this app.
+bundler yet and the live HX Edit NAM session there is the script-based install in `../packaging/windows/` (WebView2),
+not this app.
 
 ```powershell
 cd frontend

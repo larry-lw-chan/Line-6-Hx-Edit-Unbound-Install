@@ -11,7 +11,7 @@ Updated November 26, 2026.
 | Python | 3.10 or newer, 64-bit ([python.org](https://www.python.org/downloads/windows/); tick "Add python.exe to PATH" or keep the `py` launcher) |
 | Git | [git-scm.com](https://git-scm.com/download/win) |
 | WebView2 Runtime | Already part of Windows 11; on Windows 10 it comes with Microsoft Edge |
-| Helix Floor | [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware for anything with NAM; see [Firmware](../README.md#firmware) |
+| Helix Floor | [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor) firmware for anything with NAM; see [Firmware](README-WINDOWS.md#firmware) |
 | Optional | A [TONE3000](https://www.tone3000.com) account and its **Publishable Key** (TONE3000 → Settings → API Keys) for the TONE3000 browser |
 
 HX Edit itself is never copied into this repository or changed: every launch makes its own working copy from your installed HX Edit.

@@ -1,7 +1,7 @@
 'use strict';
 
 // The TONE3000 key window's preload (context isolated): the page only sees these four calls, and it never reads a saved
-// key back — the same rule as start-macos.sh --tone-key, which never shows the key's value either.
+// key back — a saved key's value is never shown again once it is stored.
 
 const { contextBridge, ipcRenderer } = require('electron');
 

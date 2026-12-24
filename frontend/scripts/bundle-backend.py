@@ -41,18 +41,18 @@ FRONTEND = HERE.parent
 REPO = FRONTEND.parent
 BACKEND = REPO / "backend"
 
-# The runtime build-macos.py bundles for the native launcher, so the two apps share one Python.
+# The Python runtime the app carries (python-build-standalone, installed with uv).
 PYTHON_VERSION = "3.13.7"
 # What workbench_demo.py and start-hx-edit-nam-macos.py import beyond the standard library. frida and pyusb are for
 # the live HX Edit NAM session; the Workbench itself needs only msgpack and Pillow.
 RUNTIME_PACKAGES = ("msgpack==1.2.4", "pillow", "frida==17.5.2", "pyusb==1.3.1")
-# The converter tools the two macOS entry points use (build-macos.py's FIRMWARE_FILES).
+# The converter tools the app's macOS entry points use (the same set for the live session and the Workbench demo).
 CONVERTER_FILES = (
     "LICENSE", "tools/nam2ir.py", "tools/hx_ctl.py", "tools/hx_dfu_reboot.py",
     "tools/sharc/nam_lite.py", "tools/sharc/nam_pack.py", "tools/sharc/sasm.py",
     "tools/sharc/ssim.py", "tools/sharc/recips_table.json",
 )
-# The Frida Gadget build-macos.py injects into HX Edit (its add_gadget: same release, same checksum).
+# The Frida Gadget the live session injects into HX Edit (release 17.5.2, checked by its checksum).
 GADGET_HASH = "2b01bde3363912641641933eda2aadaa9f1f7e3d7cc5db8260ce4d6990365e84"
 GADGET_URL = ("https://github.com/frida/frida/releases/download/17.5.2/"
               "frida-gadget-17.5.2-macos-universal.dylib.xz")
@@ -166,7 +166,7 @@ def install_runtime(output: Path, arch: str) -> Path:
 
 
 def fetch_gadget(work: Path) -> Path:
-    """The Frida Gadget (universal dylib) as build-macos.py fetches it: same release, same checksum, cached."""
+    """The Frida Gadget (universal dylib), cached beside the Python runtime cache."""
     archive = FRONTEND / ".cache" / "frida-gadget.dylib.xz"
     archive.parent.mkdir(parents=True, exist_ok=True)
     if not archive.is_file():

@@ -177,8 +177,7 @@ class RealGearArtTests(unittest.TestCase):
     def test_the_launch_passes_the_choice_and_builds_never_carry_the_pack(self):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("patch_model_art(exe.parent / 'res', real_gear_art(load_settings()))", launcher)
-        for build in ('build-windows.py', 'build-macos.py'):
-            self.assertNotIn('real-gear-art', (ROOT / build).read_text(encoding='utf-8'), build)
+        self.assertNotIn('real-gear-art', (ROOT / 'build-windows.py').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

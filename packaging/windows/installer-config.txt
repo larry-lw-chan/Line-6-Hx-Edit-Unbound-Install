@@ -1,5 +1,0 @@
-;!@Install@!UTF-8!
-Title="HX Edit Unbound"
-BeginPrompt="Installer HX Edit Unbound ?"
-RunProgram="installer.cmd"
-;!@InstallEnd@!

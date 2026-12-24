@@ -114,19 +114,7 @@ class FirstLaunchTests(unittest.TestCase):
 
 
 class ScriptTests(unittest.TestCase):
-    """I5: setup.ps1 and start.ps1 at the repository's root."""
-
-    def test_inno_uses_a_portable_runtime_instead_of_the_development_venv(self):
-        installer = (PACKAGING / 'HX-Edit-Unbound.iss').read_text(encoding='utf-8-sig')
-        launcher = (PLATFORM / 'HX-Edit-Unbound-Launcher.cs').read_text(encoding='utf-8-sig')
-        self.assertNotIn('Source: ".venv\\*"', installer)
-        self.assertIn('DestDir: "{app}\\runtime"', installer)
-        self.assertIn('"runtime"', launcher)
-
-    def test_inno_does_not_auto_launch_and_sets_icon(self):
-        installer = (PACKAGING / 'HX-Edit-Unbound.iss').read_text(encoding='utf-8-sig')
-        self.assertNotIn('Filename: "{app}\\{#MyAppExeName}"', installer)
-        self.assertIn('IconFilename: "{app}\\HX-Edit-Unbound.ico"', installer)
+    """I5: setup.ps1 and start.ps1, the dev launchers of the script-based Windows app (packaging/windows/)."""
 
     def test_setup_checks_and_installs_what_the_docs_name(self):
         setup = (PACKAGING / 'setup.ps1').read_text(encoding='utf-8')
@@ -145,7 +133,7 @@ class ScriptTests(unittest.TestCase):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("base / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)", launcher)
         self.assertIn("PACK = ROOT.parent / 'art'", (ROOT / 'focus_view.py').read_text(encoding='utf-8'))
-        self.assertIn('/.venv/', (REPO / '.gitignore').read_text(encoding='utf-8'))
+        self.assertIn('.venv/', (REPO.parent / '.gitignore').read_text(encoding='utf-8'))
         # (Windows PowerShell 5.1 with 'Stop' failed the first scratch run at the package probe: a program's error output
         # counts as a failure there even when redirected; each step checks its own exit code instead)
         self.assertIn("$ErrorActionPreference = 'Continue'", setup)
@@ -166,6 +154,8 @@ class ScriptTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             shutil.copy2(PACKAGING / 'start.ps1', folder / 'start.ps1')
+            (folder / 'src').mkdir()                                   # (an app root: src\start-hx-edit-nam.pyw beside it)
+            (folder / 'src' / 'start-hx-edit-nam.pyw').write_text('', encoding='utf-8')
             run = lambda: subprocess.run([POWERSHELL, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
                                           str(folder / 'start.ps1'), '-DryRun'], capture_output=True, text=True, timeout=60)
             first = run()

@@ -13,7 +13,7 @@ What this keeps, next to the NAM library:
   floor-look.json      the look last applied to the Floor ({"look": hash}); a different hash = a change still to apply
 
 The Floor tools come from an hx-unbound-floor checkout: HX_UNBOUND_FLOOR, settings "floorTools", or the repository's
-lib/ folder (setup.ps1 and setup-macos.sh put it there, like helix-lt-nam). They need the firmware's developer file
+lib/ folder (setup.ps1 or the Electron bundle's lib/ puts it there, like helix-lt-nam). They need the firmware's developer file
 (.live.json, from the firmware builder): settings "floorLiveJson" or HX_LIVE_JSON, else the newest one in Downloads.
 """
 import hashlib

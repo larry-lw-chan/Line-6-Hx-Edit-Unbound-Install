@@ -28,7 +28,7 @@ from tone_browser import ToneBrowser
 CARD = Path(__file__).with_name('tone_card.html')
 KEY_HELP = ('Set a TONE3000 Publishable Key with the TONE3000 key button, or set T3K_PUBLISHABLE_KEY. '
             'Find it under TONE3000 → Settings → API Keys; never use a Secret Key.')
-# The key saved once (setup.ps1 / setup-macos.sh asks for it), read when T3K_PUBLISHABLE_KEY is not set.
+# The key saved once (setup.ps1 or the app's TONE3000 key window asks for it), read when T3K_PUBLISHABLE_KEY is not set.
 KEY_FILE = (Path.home() / 'Library' / 'Application Support' if sys.platform == 'darwin'
             else Path(os.environ.get('LOCALAPPDATA', Path.home()))) / 'HX Edit NAM' / 'tone3000-publishable-key'
 
