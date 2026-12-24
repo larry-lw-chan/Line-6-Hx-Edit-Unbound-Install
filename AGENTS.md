@@ -16,7 +16,7 @@ here: the in-memory demo and the test suite run without any hardware.
 | `backend/src/` | the Python backend: every `.py`/`.pyw` module and the pages they serve (`workbench.html`, `focus_view.html`, their JS, `library_card.html`, `tone_card.html`, `tone_side.html`) plus the pictures they read (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`, `real_names.csv`). |
 | `backend/platform/windows/` | the Windows native pieces only: the C# sources (`NamLibrary.cs`, `focus_view.cs`, `tone_browser.cs`, the two launchers), the committed `NamLibrary.exe` + its `.sha256`, and `prepare-hx-edit.ps1`. |
 | `backend/platform/macos/` | the macOS native pieces only: the TONE3000 pane's ObjC source (`tone_browser_macos.m`) and the Frida scripts injected into HX Edit (`nam_macos.js`, `tone_macos.js`). |
-| `backend/tests/` | the one pytest suite (~1150 tests, pinned by `pytest.ini`) + node probes (`*_probe.cjs`), so Node must be on PATH. `conftest.py` isolates every run from the player's data. |
+| `backend/tests/` | the one pytest suite (~1150 tests, pinned by the root `pyproject.toml`'s `[tool.pytest.ini_options]`) + node probes (`*_probe.cjs`), so Node must be on PATH. `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`frida`, `msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`) and the NAM training tools. |
 | `docs/` | the player docs: `README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (EN/FR manuals, PDF + HTML) and `screenshots/`. |
 | `lib/` | the companion checkouts both systems share: `helix-lt-nam/` (the NAM converter, `nam2ir.py` …) and `hx-unbound-floor/` (the Floor tools). `lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
@@ -66,7 +66,7 @@ Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` (all of `r
 ones, which only the Floor features need).
 
 ```bash
-# one suite, no module-name clashes (pytest.ini pins testpaths): ~1138 passed, 10 known failures on this Mac (below)
+# one suite, no module-name clashes (pyproject.toml pins testpaths): ~1138 passed, 10 known failures on this Mac (below)
 .venv/bin/python -m pytest -q --tb=no
 cd frontend && npm test                    # node --test: 42 pass
 node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)

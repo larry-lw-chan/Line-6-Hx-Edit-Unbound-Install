@@ -1,0 +1,4 @@
+# The Python side's project configuration. The suite is backend/tests: the companion checkouts in lib/ keep their own
+# tests (and their own pyproject files) and must not be collected with it.
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
