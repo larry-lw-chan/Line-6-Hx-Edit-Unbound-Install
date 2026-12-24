@@ -117,7 +117,7 @@ The 9 failures are the known baseline, not ours: `test_device_connection_watch.p
   writes). `Editor._settle` does this.
 - `0x14` takes ~2.5 s to switch; do not shorten `load_preset`'s timeout.
 - `res/Helix.sym` is the model-id table (id = position); the reference for the blob layout is
-  `lib_backup/helix-lt-nam/tools/hx_ctl.py` (Stomp-oriented, same "l6-helix" format).
+  `lib/helix-lt-nam/tools/hx_ctl.py` (Stomp-oriented, same "l6-helix" format).
 - The unit is on preset setlist 0 / preset 0 (`US Double Nrm`); preset load does not write flash, and `0x15` only
   changes the edit buffer.
 
@@ -131,8 +131,8 @@ The 9 failures are the known baseline, not ours: `test_device_connection_watch.p
    Floor** — it is a flash write. Before doing it: an explicit confirmation in the page (the Save button / Ctrl+S
    calls `ask('save')` with no dialog today), a ~750 ms settle after the reply (tonepush's `settle_flash`), and a
    test that never sends it. If the command is wrong, do not guess on the unit.
-2. **Commit** — done (the commit that carries this TODO). `git status` should be clean except the pre-existing
-   untracked `lib_backup/`.
+2. **Commit** — done (the commit that carries this TODO). The companion toolkits are in `lib/` (they had been
+   renamed to `lib_backup`; restored to the path the app and bundler look in).
 
 ## Notes for tomorrow's self
 

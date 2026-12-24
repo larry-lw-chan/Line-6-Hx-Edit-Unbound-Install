@@ -947,6 +947,9 @@ class RebuildTests(unittest.TestCase):
         self.addCleanup(lambda: sys.path.__setitem__(slice(None), kept))      # (look_bytes imports bg_store as it runs)
         sys.path[:0] = [str(auto), str(auto.parent), str(auto / 'hx')]
         import floor_look
+        import art_map
+        if not Path(art_map.RES).is_dir():
+            self.skipTest('HX Edit res is not at art_map.RES (set HX_EDIT_RES)')
         record = floor_send.adopt_floor_record(self.seen('full-verified-no-record'), self.folder)
         self.assertEqual(floor_look.load_record(str(self.sent_path)), record)
         look = {'assign': {'default': 'studio', 'category': {'amp': 'stage'}, 'preset': {}, 'stored': {'5': 'black'}},
