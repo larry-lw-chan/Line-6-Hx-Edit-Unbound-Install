@@ -7,7 +7,7 @@ bundled inside it. Nothing else has to be installed except Line 6 HX Edit 3.82.
 ## Install
 
 1. Install official **Line 6 HX Edit 3.82** in `/Applications/Line6/HX Edit.app`.
-2. Take `HX-Edit-Unbound-<version>-mac-<arch>.dmg` (or `.zip`) from the **Releases** tab and drag **HX Edit Unbound** to
+2. Take `HX-Edit-Unbound-<version>-mac-<arch>.dmg` from the **Releases** tab and drag **HX Edit Unbound** to
    Applications. On a build without a Developer ID, **Right-click &rarr; Open** the first time.
 3. Start it from Applications or Spotlight.
 
@@ -22,8 +22,8 @@ On the Mac whose architecture the app is for (Intel or Apple Silicon):
 bash frontend/scripts/build-macos.sh
 ```
 
-This bundles the backend with its own Python runtime and writes `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`
-and `.zip`: one app to drag to Applications, with no Python, browser or terminal needed. Needs Node 22+, npm, `uv` and
+This bundles the backend with its own Python runtime and writes `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg`:
+one app to drag to Applications, with no Python, browser or terminal needed. Needs Node 22+, npm, `uv` and
 the Xcode command line tools; details and options are in [frontend/README.md](../frontend/README.md). The same build runs
 in CI (`.github/workflows/build-macos.yml`). The app is a standalone Electron app: it does not start or inject into
 HX Edit.

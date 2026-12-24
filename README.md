@@ -45,7 +45,7 @@
 | `lib/` | **Companion tools (dependencies)** | `helix-lt-nam/` (the NAM converter) and `hx-unbound-floor/` (the Floor tools), shared by both systems. |
 
 > **Where do the built apps go?**  
-> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Built installers (`.dmg`, `.zip`, `.exe`) belong in the **Releases** tab of this repository, or can be built locally from [`frontend/`](frontend/README.md) (macOS `.dmg`/`.zip`, Windows NSIS `.exe`).
+> GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Built installers (`.dmg`, `.exe`) belong in the **Releases** tab of this repository, or can be built locally from [`frontend/`](frontend/README.md) (macOS `.dmg`, Windows NSIS `.exe`).
 
 ---
 
@@ -80,7 +80,7 @@ Before using the full editor features (NAM blocks, NAM Library, TONE3000, Focus 
 
 ### 2. macOS (the Electron app)
 1. Install official **Line 6 HX Edit 3.82** (`/Applications/Line6/HX Edit.app`).
-2. Take the app from **Releases** (`HX-Edit-Unbound-<version>-mac-<arch>.dmg` or `.zip`) and drag it to Applications, or build it from [`frontend/`](frontend/README.md):
+2. Take the app from **Releases** (`HX-Edit-Unbound-<version>-mac-<arch>.dmg`) and drag it to Applications, or build it from [`frontend/`](frontend/README.md):
    ```bash
    bash frontend/scripts/build-macos.sh
    ```

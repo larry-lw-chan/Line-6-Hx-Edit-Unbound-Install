@@ -27,7 +27,7 @@ backend keeps the offline demo session and the page's banner says why.
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
 | Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
-| Packager | `scripts/build-macos.sh`, `scripts/build-windows.py`, `scripts/after-pack.js` | `electron-builder` `.dmg` + `.zip` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
+| Packager | `scripts/build-macos.sh`, `scripts/build-windows.py`, `scripts/after-pack.js` | `electron-builder` `.dmg` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
 
 ### `vendor/backend` (packaged as `Contents/Resources/backend`)
 
@@ -88,7 +88,7 @@ The smoke test starts `workbench_demo.py --electron` and speaks to it over HTTP;
 Python with `msgpack`/`Pillow` or no HX Edit 3.82 `res` folder.
 
 Pushing a `v*` tag (for example `v1.2.0`) runs `.github/workflows/release.yml`, which calls the macOS and Windows
-build workflows and publishes their `.dmg`/`.zip` and `.exe`/`.blockmap` on the GitHub Release. The two build
+build workflows and publishes one `.dmg` (macOS) and one `.exe` (Windows) on the GitHub Release. The two build
 workflows can still be run by hand from the Actions tab.
 
 ## Build the self-contained macOS app
@@ -98,7 +98,7 @@ bash frontend/scripts/build-macos.sh
 ```
 
 It bundles the backend and its Python runtime into `frontend/vendor/backend`, then writes
-`frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg` and `.zip` (the `.app` also stays in `frontend/dist/mac-<arch>/`).
+`frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg` (the `.app` also stays in `frontend/dist/mac-<arch>/`).
 Run it on the Mac whose architecture the app is for (`arm64` on Apple Silicon, `x64` on Intel; `HX_UNBOUND_ARCH=…`
 names it explicitly). Options pass through to the bundler: `--skip-runtime`, `--with-art`.
 

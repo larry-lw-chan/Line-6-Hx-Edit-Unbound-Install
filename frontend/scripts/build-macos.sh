@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Build the macOS desktop app: frontend/vendor/backend (Python runtime + the Workbench backend), the app icon, then
-# electron-builder's .dmg and .zip in frontend/dist. Run on the Mac whose architecture the app is for (arm64 or x64).
+# electron-builder's .dmg installer in frontend/dist. Run on the Mac whose architecture the app is for (arm64 or x64).
 #
 #   bash frontend/scripts/build-macos.sh                       # the host's architecture
 #   HX_UNBOUND_ARCH=x64 bash frontend/scripts/build-macos.sh   # an explicit one
@@ -39,9 +39,9 @@ if [ ! -f "$ICON" ] && [ -f "$FRONTEND/build/icon.png" ]; then
   rm -rf "$WORK"
 fi
 
-# 3. electron-builder: the .app in frontend/dist/mac-<arch>, its .dmg and .zip.
+# 3. electron-builder: the .app in frontend/dist/mac-<arch>, and its .dmg installer.
 cd "$FRONTEND"
 if [ ! -d node_modules ]; then
   npm install
 fi
-CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg zip --"$ARCH"
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --"$ARCH"

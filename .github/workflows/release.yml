@@ -39,6 +39,4 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release/*.dmg
-            release/*.zip
             release/*.exe
-            release/*.blockmap

@@ -63,4 +63,3 @@ jobs:
           name: hx-edit-unbound-desktop-windows-${{ steps.ver.outputs.version }}
           path: |
             frontend/dist/HX-Edit-Unbound-*.exe
-            frontend/dist/HX-Edit-Unbound-*.blockmap

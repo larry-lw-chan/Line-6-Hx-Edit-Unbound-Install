@@ -1,10 +1,12 @@
 # Modifications — tag-triggered releases
 
 - `.github/workflows/release.yml` (new): pushing a `v*` tag runs it. It calls the macOS and Windows build workflows,
-  downloads the two artifacts, and publishes a GitHub Release with the `.dmg`, `.zip`, `.exe` and `.blockmap` attached
-  and generated release notes. Only the publish job gets `contents: write`.
+  downloads the two artifacts, and publishes a GitHub Release with one `.dmg` (macOS) and one `.exe` (Windows)
+  attached. Only the publish job gets `contents: write`.
 - `.github/workflows/build-macos.yml` / `build-windows.yml` are now `workflow_call` reusable (manual `workflow_dispatch`
   stays); they no longer also run separately on tag pushes.
+- The macOS build makes only the `.dmg` (no `.zip`); `nsis.differentialPackage` is false, so Windows produces only the
+  installer `.exe` (no `.blockmap`). Workflow uploads and the release contain exactly those two files.
 - `backend/tests/test_release_workflow.py` guards the tag trigger, both reusable builds and the published assets.
 
 # Modifications — standalone Electron app (platform layer removed)

@@ -16,8 +16,8 @@ def test_a_new_tag_builds_both_apps_and_publishes_their_installers():
     assert 'pattern: hx-edit-unbound-desktop-*' in text and 'merge-multiple: true' in text
     assert 'softprops/action-gh-release@v2' in text and 'generate_release_notes: true' in text
     assert 'permissions:\n      contents: write' in text
-    for extension in ('.dmg', '.zip', '.exe', '.blockmap'):
-        assert f'release/*{extension}' in text, extension
+    assert 'release/*.dmg' in text and 'release/*.exe' in text
+    assert '.zip' not in text and '.blockmap' not in text
 
 
 def test_the_platform_builds_are_reusable_and_do_not_duplicate_tag_releases():

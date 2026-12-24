@@ -44,7 +44,7 @@ jobs:
         working-directory: frontend
         run: npm test
 
-      - name: Build the desktop app (.dmg + .zip, bundled Python runtime)
+      - name: Build the desktop app (.dmg, bundled Python runtime)
         working-directory: frontend
         run: bash scripts/build-macos.sh
 
@@ -54,4 +54,3 @@ jobs:
           name: hx-edit-unbound-desktop-macos-${{ steps.ver.outputs.version }}
           path: |
             frontend/dist/HX-Edit-Unbound-*.dmg
-            frontend/dist/HX-Edit-Unbound-*.zip

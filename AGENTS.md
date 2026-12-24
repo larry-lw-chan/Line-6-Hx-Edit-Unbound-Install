@@ -3,7 +3,7 @@
 HX Edit Unbound: the **Workbench** editor and companions (NAM capture library, TONE3000, Focus Mode, Levels, Tuner)
 built over Line 6's HX Edit 3.82 and a Helix Floor running [HX Unbound Floor](https://github.com/Suddl3/hx-unbound-floor)
 firmware. One **Electron frontend** (`frontend/`) and one **Python backend** (`backend/`) for Windows and macOS.
-The old macOS and Windows script launchers are gone — Electron is the app on both (the `.dmg`/`.zip` from
+The old macOS and Windows script launchers are gone — Electron is the app on both (the `.dmg` from
 `frontend/scripts/build-macos.sh`, the NSIS installer from `frontend/scripts/build-windows.py`).
 Player-facing docs live in `docs/` (`README-WINDOWS.md`, `README-MACOS.md`, the manuals). The Floor is optional to work
 here: the in-memory demo and the test suite run without any hardware.
@@ -77,7 +77,7 @@ HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/pytho
 
 The suite is green on this Mac (391 passed, 23 skipped at this checkout).
 
-Building: `bash frontend/scripts/build-macos.sh` (dmg + zip) and `python frontend/scripts/build-windows.py` (NSIS
+Building: `bash frontend/scripts/build-macos.sh` (dmg) and `python frontend/scripts/build-windows.py` (NSIS
 installer, run on Windows) both bundle the Python runtime, and are what `.github/workflows/build-macos.yml` and
 `.github/workflows/build-windows.yml` run (both reusable). `.github/workflows/release.yml` runs on a `v*` tag: it calls
 both build workflows and publishes the installers on the GitHub Release. `bundle-backend.py` copies `backend/src`, `frontend/ui`, the converter and
