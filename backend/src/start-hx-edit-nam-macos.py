@@ -17,9 +17,11 @@ from time import monotonic, sleep
 
 from prepare_editor_macos import EDITOR_BINARY, prepare_editor, run
 
+import ui_assets
+
 
 ROOT = Path(__file__).resolve().parent
-PLATFORM = ROOT.parent / 'platform' / 'macos'      # (the macOS native pieces: the injected scripts, the ObjC sources)
+PLATFORM = ui_assets.PLATFORM / 'macos'            # the macOS native pieces: the injected scripts, the ObjC sources
 # helix-lt-nam's converter: in lib/ inside the .app (resources/lib), beside src/ in the Electron bundle, or in the
 # repository's lib/ folder in a checkout.
 CONVERTER = next((base / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT, ROOT.parent, ROOT.parent.parent)

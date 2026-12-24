@@ -20,6 +20,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -273,7 +274,7 @@ class StartupLineTests(unittest.TestCase):
 
 
 class WorkbenchPageTests(unittest.TestCase):
-    PAGE = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+    PAGE = (UI / 'workbench.html').read_text(encoding='utf-8')
 
     @unittest.skipUnless(NODE, 'node is not installed')
     def test_the_words_never_say_no_captures_while_the_library_could_not_be_read(self):

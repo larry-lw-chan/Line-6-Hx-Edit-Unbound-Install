@@ -167,7 +167,7 @@ class DemoStateTests(unittest.TestCase):
         self.assertTrue(any(row["name"] == "Temporary capture" for row in session._library_view()["rows"]))
 
     def test_offline_page_keeps_side_rails_and_uses_a_local_tone_catalog(self):
-        page = workbench_demo.offline_page((workbench_demo.ROOT / "workbench.html").read_text(encoding="utf-8"))
+        page = workbench_demo.offline_page((workbench_demo.UI / "workbench.html").read_text(encoding="utf-8"))
         self.assertIn("const OLD_PAGES = new Set();", page)
         self.assertIn("TONE3000 · demo selection", page)
         self.assertIn("demoTone", page)
@@ -177,7 +177,7 @@ class DemoStateTests(unittest.TestCase):
         self.assertNotIn("nav[aria-label=\"Library\"] button", page)
 
     def test_embedded_page_is_the_app_s_page_without_the_browser_banner_or_file_inputs(self):
-        page = workbench_demo.embedded_page((workbench_demo.ROOT / "workbench.html").read_text(encoding="utf-8"))
+        page = workbench_demo.embedded_page((workbench_demo.UI / "workbench.html").read_text(encoding="utf-8"))
         self.assertIn("const OLD_PAGES = new Set();", page)
         self.assertIn("TONE3000 · demo selection", page)
         self.assertIn("demoTone", page)
@@ -198,7 +198,7 @@ class DemoStateTests(unittest.TestCase):
         self.assertEqual(session.handle({"name": "menu", "value": "focus"}), [{"type": "demoNavigate", "href": "/focus"}])
         self.assertEqual(session.handle({"name": "exit"}), [{"type": "demoNavigate", "href": "/"}])
         self.assertEqual(session.handle({"name": "menu", "value": "classic"})[0]["type"], "notice")
-        source = (workbench_demo.ROOT / "focus_view.html").read_text(encoding="utf-8")
+        source = (workbench_demo.UI / "focus_view.html").read_text(encoding="utf-8")
         self.assertIn("ask('exit')", source)                       # (its Editor button)
         # the browser demo's host navigates on that message, and its notices reach either page
         page = workbench_demo.offline_focus_page(source)

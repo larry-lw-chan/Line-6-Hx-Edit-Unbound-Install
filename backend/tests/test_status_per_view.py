@@ -8,6 +8,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_workbench import NODE, run_js  # noqa: E402
@@ -40,7 +41,7 @@ class StatusPerViewTests(unittest.TestCase):
         self.assertEqual(self.shown([[None, 'level'], ['', 'library']]), [['', ''], ['', '']])
 
     def test_the_page_uses_it(self):
-        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn("statusOwner = workbenchStatusOwner(statusOwner, data.text, typeof data.levelPage === 'boolean' ? (data.levelPage ? 'level' : 'library') : sessionPage);", page)
         self.assertIn("levelText = workbenchStatusFor(statusOwner, 'level');", page)
         self.assertIn("floorStatus = {...data, text: workbenchStatusFor(statusOwner, 'library')};", page)

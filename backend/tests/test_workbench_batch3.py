@@ -6,6 +6,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -22,7 +23,7 @@ def setUpModule():
 
 
 def page():
-    return (ROOT / 'workbench.html').read_text(encoding='utf-8')
+    return (UI / 'workbench.html').read_text(encoding='utf-8')
 
 
 def launcher():
@@ -71,7 +72,7 @@ class RenameTests(unittest.TestCase):
         source = launcher()
         self.assertIn("'snapValue', 'splitType', 'ir', 'rename'", source)
         self.assertIn("'rename': view.checked_rename,", source)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("value.action === 'rename' && value.what === 'snapshot' && Number.isInteger(value.index)", script)
         self.assertIn('/^[\\x20-\\x7e]{1,10}$/.test(value.name)', script)
         self.assertIn('targetBinding.renameSnapshot(editor, command.index, command.name);', script)
@@ -164,7 +165,7 @@ class PresetRenameTests(unittest.TestCase):
         self.assertEqual(source.count('pendingRow('), 3)                  # the top bar's list, the drawer, the grid
         # Ctrl+S in the pane is the Workbench's own Save
         self.assertIn("String(e.key).toLowerCase() === 's' && visible && !naming && !leaving) { e.preventDefault(); confirmSavePreset(); return; }", source)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("value.action === 'presetRename' && Number.isInteger(value.setlist)", script)
         self.assertIn('setlists.renamePreset(command.setlist, command.number, command.name);', script)
         self.assertIn("if ((here && header.preset.name === renaming.name) || row === renaming.name) renaming = {...renaming, state: 'ok'};", script)
@@ -198,7 +199,7 @@ class SetlistTests(unittest.TestCase):
     def test_the_setlist_guards_hold_on_hx_edit_382_and_move_with_nothing(self):
         import re
         from test_target_binding import FIXTURE, _reader
-        source = (ROOT / 'setlists.js').read_text(encoding='utf-8')
+        source = (UI / 'setlists.js').read_text(encoding='utf-8')
         guards = re.findall(r"'([0-9a-f]+)': '([0-9a-f]+)'", source[source.index('const setlistGuards'):source.index('const SETLIST_CONTROLLER_VTABLE')])
         self.assertEqual(len(guards), 27)
         # (HX Edit.exe has a dynamic base: no absolute operand in a guard)
@@ -281,12 +282,12 @@ class SetlistTests(unittest.TestCase):
         # a failure made by the ask itself (setlists.look threw) is not watched
         states, _ = steps({'setlist': 0, 'at': 0, 'state': 'failed'}, [[new, 100], [new, 700]])
         self.assertEqual(states, ['failed', 'failed'])
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn('FOCUS_LOOK_SAME_MS = 6000, FOCUS_LOOK_GIVE_UP_MS = 8000, FOCUS_LOOK_LATE_MS = 30000', script)
         self.assertIn("if (looking && (looking.state === 'reading' || (looking.state === 'failed' && looking.watch))) {", script)
 
     def test_the_script_asks_hx_edits_list_and_loads_as_its_double_click(self):
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("value.action === 'look' && Number.isInteger(value.setlist) && value.setlist >= 0 && value.setlist <= 7", script)
         self.assertIn('const asked = setlists.look(command.setlist);', script)
         self.assertIn('setlists.load(command.setlist, command.number);', script)
@@ -415,14 +416,14 @@ class FloorSlotTests(unittest.TestCase):
         self.assertIn("workbench.show_previews(previews_view(memory.previews(), memory.preview()))", source)
         self.assertIn("ownPreviews=list(memory.previews())", source)
         self.assertIn("if workbench is not None and payload.get('type') in ('previewOwned', 'tonePreviewState'):", source)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn('const result = namView.clearSlotsChecked(command.slots);', script)
         self.assertIn("try { slot128 = namView.slotName?.(128) || ''; } catch (_) { slot128 = ''; }", script)
         self.assertIn('state.clearing = clearing ? clearing.slots : null;', script)
         self.assertIn('clearNote = {text: `HX Edit did not clear slot ${left.join(\', \')}.`, at: Date.now()};', script)
 
         # HX Edit's own Clear, with its protection: never a slot the loaded preset uses, nor while that cannot be read
-        reader = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        reader = (UI / 'nam_view.js').read_text(encoding='utf-8')
         body = reader[reader.index('    clearSlotsChecked(slots) {'):reader.index('    previewSlotEmpty(transfer) {')]
         self.assertIn("if (!(preset?.slots instanceof Set)) return {refused: 'unknown'", body)
 
@@ -455,7 +456,7 @@ class FloorSlotTests(unittest.TestCase):
         self.assertNotIn('Plexi a3f9c1', kept)                                             # the oldest go first
 
     def test_a_preview_of_ours_in_128_is_replaced_without_asking_and_anything_else_is_asked_once(self):
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn("ours128: !!name128 && (ownPreviews.has(name128) || (!!leftover && leftover.name === name128)),", tone)
         self.assertIn('allowed128: request.replace === AUDITION_SLOT', tone)
         self.assertIn('ownPreview(record.name);', tone)
@@ -487,7 +488,7 @@ class FloorSlotTests(unittest.TestCase):
         # (only what is known about what is in 128: an old preview of ours looks the same as anything else)
         self.assertIn("'Preview slot · holds something with no record of ours'", source)
         self.assertIn("'HX Edit Unbound has no record of putting “' + name + '” in slot 128.", source)
-        self.assertNotIn('did not put there', source + (ROOT / 'tone_view.js').read_text(encoding='utf-8'))
+        self.assertNotIn('did not put there', source + (UI / 'tone_view.js').read_text(encoding='utf-8'))
         self.assertNotIn('outside HX Edit Unbound', source)
         self.assertIn("head.append(libTabs(), find, sort, layout, el('span', 'sp'), t3k, imp);", source)
         for words in ("'Clear slot ' + rows[0].slot + ' on the Floor?'", "' taken off the Floor. '", "' in your library on this PC.'",
@@ -544,14 +545,14 @@ class LiveCheckFixTests(unittest.TestCase):
 
     def test_d_clear_reads_any_preset_and_its_refusal_stays_on_screen(self):
         # Cause: the strict preset reader refuses preset shapes it does not know ("unsupported-global-node").
-        reader = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        reader = (UI / 'nam_view.js').read_text(encoding='utf-8')
         body = reader[reader.index('    clearSlotsChecked(slots) {'):reader.index('    previewSlotEmpty(transfer) {')]
         self.assertIn('const preset = presetSlotsForClear();', body)
         shared = reader[reader.index('  function presetSlotsForClear() {'):reader.index('  function presetSlotUse(slot) {')]
         self.assertIn('const raw = readCurrentPreset(true, true);', shared)
         self.assertIn('return presetIrSlotsLenient(raw.tree, irParameters, AUDITION_SLOT);', shared)
         self.assertNotIn('irList().isNull()', body)                          # HX Edit's own IR list need not be built
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("if (result.refused) clearNote = {text: (CLEAR_REFUSED[result.refused] || CLEAR_REFUSED.bad)(result.slots || []), at: Date.now()};", script)
         self.assertIn('state.clearNote = clearNote;', script)
         source = page()
@@ -567,7 +568,7 @@ class LiveCheckFixTests(unittest.TestCase):
         self.assertEqual(ascii_name('☃☃'), 'Preview')
         convert = (ROOT / 'nam_convert.py').read_text(encoding='utf-8')
         self.assertIn("name = ascii_name(source.stem)[:IR_NAME_LIMIT - len(tag)].rstrip(' .') + tag + '.wav'", convert)
-        reader = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        reader = (UI / 'nam_view.js').read_text(encoding='utf-8')
         # (since 2026-11-28 in irNameMatches, which also takes keep_end's "~" as "?": test_floor_lite16 runs it)
         self.assertIn("const plain = String(staged).replace(/[^\\x20-\\x7d]/g, '?');", reader)
         self.assertIn('return irNameMatches(name, transfer.name) ? name : \'\';', reader)
@@ -591,7 +592,7 @@ class PreviewEndTests(unittest.TestCase):
 
     def test_the_preview_clean_up_uses_the_floor_slots_clear_check(self):
         # Cause: canClearPreview / previewUse asked the strict preset reader, which refuses 032's shape.
-        reader = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        reader = (UI / 'nam_view.js').read_text(encoding='utf-8')
         use = reader[reader.index('  function presetSlotUse(slot) {'):reader.index('  // --- Which presets use each IR slot')]
         self.assertIn('const preset = presetSlotsForClear();', use)
         self.assertIn("return preset.slots.has(slot) ? 'used' : 'unused';", use)
@@ -602,7 +603,7 @@ class PreviewEndTests(unittest.TestCase):
         self.assertNotIn('readCurrentPreset()', view)
 
     def test_the_lenient_check_counts_128_and_snapshot_controlled_slots(self):
-        source = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        source = (UI / 'nam_view.js').read_text(encoding='utf-8')
         helper = source[source.index('function presetIrSlotsLenient('):source.index('function previewSlotUnused(')]
         tree = {'global': {}, 'globalNodes': {'snapshot0': {'controllers': {'dsp0': {'block1': {'Index': {'@value': 128}}}}},
                                               'unknownNode': {'x': {'y': 1}}},
@@ -612,7 +613,7 @@ class PreviewEndTests(unittest.TestCase):
 
 
     def test_end_preview_ends_with_the_block_back_even_when_128_stays(self):
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         body = tone[tone.index('  function restoreOwnedPreview(request, completed) {'):tone.index('  function slotGone(request, completed) {')]
         self.assertIn("const use = namView.previewUse(transfer);", body)
         self.assertIn("if (use === 'unknown' && !expired) return null;", body)
@@ -638,9 +639,9 @@ class PreviewEndTests(unittest.TestCase):
         self.assertEqual(mark(clean, '3:31', 3, None, 11000)['at'], 1)
         self.assertEqual(run_js(['workbench_layout.js'], 'WORKBENCH_PREVIEW_END_MS'), 8000)
         self.assertIn('savedMark = workbenchPreviewMark(savedMark, after, state.undoAt, state.previewEnded, Date.now());', page())
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn('state.previewEnded = toneView.previewEnded ? toneView.previewEnded() : null;', script)
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn("previewEnd = {from: origin.undo, to: active.undoAfter + 1, at: Date.now()};", tone)
         self.assertIn('if (!active.origin.structural && undoBefore !== (active.previewChain ?? active.origin.undo)) active.previewTainted = true;', tone)
         self.assertIn('previewEnded: () => previewEnd,', tone)
@@ -678,7 +679,7 @@ class SaveDuringPreviewTests(unittest.TestCase):
 
     def run_page(self, steps):
         # The page's own savePreset / holdSave / saveNow, with the rest of the page stubbed.
-        layout = (ROOT / 'workbench_layout.js').read_text(encoding='utf-8')
+        layout = (UI / 'workbench_layout.js').read_text(encoding='utf-8')
         stubs = '''
           let now = 1000; const Date = {now: () => now};
           const asked = [], notes = [], toasts = [], timers = [];
@@ -757,9 +758,9 @@ class SaveDuringPreviewTests(unittest.TestCase):
         self.assertNotIn('savePreset();', guard)
         # (a pending preset rename rides on saveNow: asked after HX Edit's Save)
         self.assertIn("ask('rename', {what: 'preset'", source[source.index('function saveNow() {'):source.index('const SAVE_WAIT_MS = 2000;')])
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn('state.previewing = toneView.previewing ? toneView.previewing() : null;', script)
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn('previewing: () => !!active && !!(active.transfer || active.pendingTransfer),', tone)
 
     def test_the_save_confirmation_only_saves_when_its_yes_is_clicked(self):

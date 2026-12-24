@@ -13,13 +13,14 @@ from threading import Lock
 
 import base64
 import capture_icons
+import ui_assets
 from capture_icons import UPLOADED, icon_for, known_icons, pick as pick_icon, picker_groups, small_data_uri
 from nam_convert import IR_NAME_LIMIT, ascii_name, keep_end
 
 
 FOLDER = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'NAM Library'
-PAGE = Path(__file__).with_name('library_card.html')
-FLOOR_PACKS = Path(__file__).with_name('floor_packs.js')
+PAGE = ui_assets.UI / 'library_card.html'
+FLOOR_PACKS = ui_assets.UI / 'floor_packs.js'
 GEARS = {'amp': 'Amp', 'amp-cab': 'Amp + cab', 'pedal': 'Pedal', 'preamp': 'Preamp',
          'cab': 'Cab capture', 'studio': 'Studio', 'outboard': 'Outboard', 'experimental': 'Experimental',
          'space': 'Space', 'pedal-amp': 'Pedal + amp', 'amp-pedal-cab': 'Pedal + amp + cab', '': 'Unsorted'}

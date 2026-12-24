@@ -7,7 +7,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 sys.path.insert(0, str(ROOT))
 
 import capture_icons  # noqa: E402
@@ -138,7 +139,7 @@ class CaptureIconPlumbingTests(unittest.TestCase):
         self.assertNotIn('$iconGroups', page)
 
     def test_escape_closes_the_picker_not_the_pane(self):
-        page = (ROOT / 'library_card.html').read_text(encoding='utf-8')
+        page = (UI / 'library_card.html').read_text(encoding='utf-8')
         self.assertIn("host?.postMessage('dialog:open')", page)
         self.assertIn("host?.postMessage('dialog:closed')", page)
         self.assertIn('window.hxCloseDialog = () => askCancel ? askCancel() : closePicker()', page)   # a question first (Level), else the picker
@@ -162,10 +163,10 @@ class CaptureIconPlumbingTests(unittest.TestCase):
             self.assertEqual(len(copied), len(list(FOLDER.glob('*.png'))))
 
     def test_capture_rows_load_pictures_by_name_with_a_fallback(self):
-        source = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        source = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn('`NAMCAP_${icon}.png`', source)
         self.assertIn('image.isNull() ? frame.image : image', source)
-        self.assertIn("icon: capture.icon || ''", (ROOT / 'nam_view.js').read_text(encoding='utf-8'))
+        self.assertIn("icon: capture.icon || ''", (UI / 'nam_view.js').read_text(encoding='utf-8'))
 
 
 def tiny_png(width=2, height=2, red=200):
@@ -255,7 +256,7 @@ class UploadedPictureTests(unittest.TestCase):
         self.assertTrue(self.library.catalog.is_file())
 
     def test_change_icon_is_a_footer_button_and_delete_asks_first(self):
-        page = (ROOT / 'library_card.html').read_text(encoding='utf-8')
+        page = (UI / 'library_card.html').read_text(encoding='utf-8')
         self.assertIn('<button id="changeIcon" disabled', page)
         self.assertNotIn('icon-pick', page)   # the row picture is only a picture
         self.assertIn("host?.postMessage('iconDelete:' + ident)", page)
@@ -266,7 +267,7 @@ class UploadedPictureTests(unittest.TestCase):
         self.assertIn("self.library.remove_picture(identity)", source)
 
     def test_page_and_preview_carry_the_upload(self):
-        page = (ROOT / 'library_card.html').read_text(encoding='utf-8')
+        page = (UI / 'library_card.html').read_text(encoding='utf-8')
         self.assertIn("host?.postMessage('iconUpload:' + row.id + ':' + base64)", page)
         self.assertIn('createImageBitmap(file)', page)
         self.assertIn('Upload icon', page)

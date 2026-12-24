@@ -8,7 +8,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
-const tone = fs.readFileSync(path.join(__dirname, '..', 'src', 'tone_view.js'), 'utf8');
+const tone = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'ui', 'tone_view.js'), 'utf8');
 function fn(name) {
   const start = tone.indexOf('  function ' + name + '(');
   assert.ok(start >= 0, 'tone_view.js has no ' + name);

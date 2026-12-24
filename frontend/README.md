@@ -24,9 +24,10 @@ backend keeps the offline demo session and the page's banner says why.
 | Paths and runtimes | `src/paths.js` | finds the backend, the Python runtime and HX Edit 3.82's `res` folder (checkout and packaged) |
 | Live session and key | `src/live.js` | `start-hx-edit-nam-macos.py` (Apple Silicon) and the TONE3000 key file |
 | Live Workbench over USB | `../backend/src/floor_live.py` | `workbench_demo.py --live`: the Helix's own preset in the editor (HX Edit must be closed) |
+| Pages and their pictures | `ui/` | `workbench.html`, `focus_view.html`, their JavaScript, the library/tone cards and the icon/background folders; the backend serves them from here (`../backend/src/ui_assets.py`) |
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
-| Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `backend/platform/<host>`, converter, live pieces (macOS) |
+| Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `frontend/ui` + `frontend/platform/<host>`, converter, live pieces (macOS) |
 | Packager | `scripts/build-macos.sh`, `scripts/build-windows.py`, `scripts/after-pack.js` | `electron-builder` `.dmg` + `.zip` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
 
 ### `vendor/backend` (packaged as `Contents/Resources/backend`)
@@ -35,8 +36,9 @@ backend keeps the offline demo session and the page's banner says why.
 vendor/backend/
   runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb (+ frida on macOS,
                      libusb-package on Windows); bin/python3.13 on macOS, python.exe on Windows
-  src/               backend/src: workbench_demo.py, focus_view.py, workbench.html, its page modules and pictures
-  platform/<host>/   backend/platform/macos or platform/windows: the host's native helpers and sources
+  src/               backend/src: the Python modules only (workbench_demo.py, focus_view.py, …)
+  ui/                frontend/ui: the pages (HTML), their JavaScript and pictures
+  platform/<host>/   frontend/platform/macos or platform/windows: the host's native helpers and sources
   lib/helix-lt-nam/  converter tools: workbench_demo.py and start-hx-edit-nam-macos.py look in lib/ (beside src/)
   src/gadget.dylib, src/tone-browser-macos.dylib   the live HX Edit NAM session (macOS arm64)
   art/               optional picture pack (--with-art)
@@ -53,10 +55,14 @@ npm start
 
 In a checkout the app uses, in order:
 
-* the backend sources in `../backend` — the live files, always (`backend/src` and `backend/platform`); the copy inside
+* the backend sources in `../backend` — the live Python files, always (`backend/src`); the copy inside
   `frontend/vendor/backend` is only for the packaged app (set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/vendor/backend"` to
   run that bundled layout on purpose, which is also how the live session's `gadget.dylib` / `tone-browser-macos.dylib`
   are picked up in a checkout);
+* the GUI files in `ui/` — the pages, their JavaScript and pictures (`backend/src/ui_assets.py` finds them there, or
+  `ui/` beside `src/` in the bundle);
+* the native helpers in `platform/` — the C#/ObjC sources, the Frida scripts and the committed `NamLibrary.exe`;
+  `ui_assets.PLATFORM` finds them there, or `platform/` beside `src/` in the bundle;
 * the Python in `vendor/backend/runtime` if bundled, else a `.venv` in the project or in an existing install, else
   `python3` on the PATH — each checked for `msgpack` and `Pillow`;
 * HX Edit 3.82's `res` folder (`/Applications/Line6/HX Edit.app/Contents/Resources` and the usual places); if it is

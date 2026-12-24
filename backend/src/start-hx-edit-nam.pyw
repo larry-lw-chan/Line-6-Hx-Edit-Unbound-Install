@@ -11,8 +11,10 @@ import tempfile
 from threading import Event, Thread, Timer
 import time
 
+import ui_assets
 
 ROOT = Path(__file__).resolve().parent
+UI = ui_assets.UI
 # helix-lt-nam's converter: in lib/ inside a built package ({app}\lib), else in the repository's lib/ folder
 FLOOR_SEEN = None   # the Floor's firmware profile for this launch (floor_firmware.detect), set by the launcher
 CONVERTER = next((base / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)
@@ -299,9 +301,9 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
         ready = Event()
         errors = []
         session.on('detached', lambda *_: detached.set())
-        imports = (ROOT / 'nam_import.js').read_text(encoding='utf-8')
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        imports = (UI / 'nam_import.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         options = dict(FLOOR_REFERENCE_OPTIONS) if floor_reference else {}
         before, initialize, after = '', '', ''
         if navigation:
@@ -363,7 +365,7 @@ def run_editor(exe, workspace, device, profiles, firmware='plain', *, floor_refe
                     trace({'type': 'workbench', 'event': 'unavailable', 'error': str(error)})
             # Read-only research probes: only in a copy prepared with this marker file.
             options.update(namProbe=(exe.parent / 'res' / 'nam-probe.flag').is_file())
-            before = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in
+            before = '\n'.join((UI / name).read_text(encoding='utf-8') for name in
                 ('library_slot_state.js', 'automatic_slot_discovery.js', 'native_export_observer.js',
                  'nav_banner.js', 'target_binding.js', 'nam_sidebar.js', 'dsp_meter.js', 'window_keep.js', 'menu_row.js', 'menu_dark.js',
                  'setlists.js', 'focus_view.js')) + '\n'

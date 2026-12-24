@@ -3,7 +3,7 @@
 // setlist names read from its chooser's items, another setlist asked for as HX Edit's chooser asks it, and a preset of
 // the setlist the list shows loaded as its double-click loads it.
 const assert = require('node:assert/strict');
-const {setlistGuards: guards, setlistRead, setlistText, setlistHex, setlistNamesFrom, installSetlists: install, SETLIST_CONTROLLER_VTABLE, SETLIST_ASKS, SETLIST_ASK_MS} = require('../src/setlists.js');
+const {setlistGuards: guards, setlistRead, setlistText, setlistHex, setlistNamesFrom, installSetlists: install, SETLIST_CONTROLLER_VTABLE, SETLIST_ASKS, SETLIST_ASK_MS} = require('../../frontend/ui/setlists.js');
 const items_without_nul = new Set();
 const BASE = 0x400000, memory = new Map(), strings = new Map(), hooks = new Map(), calls = [], sent = [];
 global.send = message => sent.push(message);

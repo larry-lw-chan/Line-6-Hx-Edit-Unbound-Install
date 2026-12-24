@@ -13,6 +13,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_workbench import run_js  # noqa: E402
@@ -23,7 +24,10 @@ DELUXE, JCM, NEW = '4' * 64, 'a' * 64, 'c' * 64
 
 
 def text(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    path = UI / name
+    if not path.is_file():
+        path = ROOT / name
+    return path.read_text(encoding='utf-8')
 
 
 def between(whole, start, end):

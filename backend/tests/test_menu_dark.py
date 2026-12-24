@@ -6,6 +6,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 NODE = shutil.which('node')
 
 # Memory that can be allocated, read and written; every Windows call recorded by its name; HX Edit's window is 0x720cee
@@ -63,7 +64,7 @@ globalThis.Process = { arch: 'ia32', pointerSize: 4, getModuleByName: module };
 globalThis.Interceptor = { attach(at, callbacks) { hook = { at: at.v, ...callbacks }; return { detach() {} }; } };
 globalThis.send = m => sent.push(m);
 globalThis.recv = (type, callback) => waiting.push({ type, callback });
-""" + (ROOT / 'menu_dark.js').read_text(encoding='utf-8') + r"""
+""" + (UI / 'menu_dark.js').read_text(encoding='utf-8') + r"""
 installMenuDark();
 const tell = payload => { const next = waiting.shift(); next.callback({ payload }); };
 function message(hwnd, number, lParam) {

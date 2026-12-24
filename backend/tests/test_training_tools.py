@@ -17,6 +17,7 @@ from nam_library import Library
 from tone_preview import TonePreview
 
 SRC = Path(__file__).resolve().parents[1] / 'src'
+UI = SRC.parent.parent / 'frontend' / 'ui'
 ROOT = SRC.parent
 
 
@@ -291,12 +292,12 @@ class WiringTests(unittest.TestCase):
             self.assertEqual(workbench.checked_floor({'do': do}, {}), do)
 
     def test_the_pages_offer_the_download_once_per_ask(self):
-        page = (SRC / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn('if (!offer || offer.n === toolsAsked) return;', page)
         self.assertIn("ask('levels', {do: 'toolsDownload'})", page)
         self.assertIn("'Remove the training tools (1.4 GB)'", page)
         self.assertIn('offerTools(floorStatus.tools);', page)
-        card = (SRC / 'library_card.html').read_text(encoding='utf-8')
+        card = (UI / 'library_card.html').read_text(encoding='utf-8')
         self.assertIn("host?.postMessage(await ask(", card)
         self.assertIn("host?.postMessage(tools?.running ? 'toolsCancel' : 'optimizeCancel')", card)
         self.assertIn("'tools')", (SRC / 'tone_preview.py').read_text(encoding='utf-8'))   # forwarded to the Workbench

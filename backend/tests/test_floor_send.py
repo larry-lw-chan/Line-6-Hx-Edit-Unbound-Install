@@ -40,7 +40,7 @@ class FloorSendTests(unittest.TestCase):
         os.environ.pop('HX_UNBOUND_FLOOR', None)
 
     def test_models_folder_takes_real_gear_first_and_the_3d_set_for_the_rest(self):
-        table = json.loads((floor_send.HERE / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8'))['icons']
+        table = json.loads((floor_send.UI / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8'))['icons']
         (stock, first), (other, second) = list(table.items())[:2]
         pack = self.root / 'named'
         pack.mkdir()

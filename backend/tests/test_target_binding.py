@@ -8,6 +8,7 @@ import subprocess
 import pytest
 
 SOURCE = Path(__file__).resolve().parents[1] / 'src'
+UI = SOURCE.parent.parent / 'frontend' / 'ui'
 # A prepared copy of stock HX Edit 3.82 kept outside the repository; tests that need it skip without it.
 FIXTURE = SOURCE.parents[2] / 'research/hx-edit-nam-review/floor-port/integrated-candidate-53/app/HX Edit.exe'
 
@@ -85,7 +86,7 @@ def test_bound_native_bytes_and_vtable_contract():
     def read(rva, size):
         offset = next(raw + rva - va for _, va, length, raw in sections if va <= rva < va + length)
         return data[offset:offset + size]
-    guards = re.findall(r"'([0-9a-f]+)': '([0-9a-f]+)'", (SOURCE / 'target_binding.js').read_text())
+    guards = re.findall(r"'([0-9a-f]+)': '([0-9a-f]+)'", (UI / 'target_binding.js').read_text())
     assert len(guards) == 7
     for encoded, expected in guards:
         assert read(int(encoded, 16), len(expected) // 2).hex() == expected

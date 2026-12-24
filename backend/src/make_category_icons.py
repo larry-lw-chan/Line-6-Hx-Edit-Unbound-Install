@@ -10,9 +10,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import ui_assets
+
 SIZE, SCALE = 38, 8
 COLOR = (176, 112, 224, 255)          # 0xB070E0, the NAM categories' colour
-OUT = Path(__file__).with_name('nam_category_icons')
+OUT = ui_assets.UI / 'nam_category_icons'
 
 
 def canvas():
@@ -120,7 +122,7 @@ def lock_buttons():
 # picks the widest that fits): "BROWSE" and the wordmark, the wordmark, and its T. Four frames
 # stacked like HX Edit's push buttons: normal, disabled, pressed, hover. "BROWSE" is drawn with a
 # Windows font (needs Pillow).
-BANNER_OUT = Path(__file__).with_name('nav_images')
+BANNER_OUT = ui_assets.UI / 'nav_images'
 BANNER_SIZES = (('t3_browse.png', 196), ('t3_wordmark.png', 150), ('t3_short.png', 32))
 LOGO_T_WIDTH = 0.133          # the T's share of the wordmark's width
 LOGO_HEIGHT = 21              # of 29: the wordmark is only legible at nearly full button height

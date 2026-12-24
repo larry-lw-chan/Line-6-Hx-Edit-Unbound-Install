@@ -11,7 +11,8 @@ import unittest
 import msgpack
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 sys.path.insert(0, str(ROOT))
 
 import floor_store  # noqa: E402
@@ -157,7 +158,7 @@ class CatalogTests(unittest.TestCase):
         import nam_catalog
         self.assertEqual([kind['name'] for kind in kinds], [name for name, _ in nam_catalog.NAM_CATEGORY_GROUPS])
         # the same rule as the block picker's own (tone_view.js captureGroup)
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn("return gear === 'amp' || gear === 'preamp' ? 1 : gear === 'amp-cab' || gear === 'amp-pedal-cab' ? 2 :\n"
                       "      gear === 'cab' ? 3 : gear === 'pedal' || gear === 'pedal-amp' ? 4 : 5;", tone)
 
@@ -197,7 +198,7 @@ class CatalogTests(unittest.TestCase):
     def test_larger_pictures_are_used_where_this_pc_has_them(self):
         plates = Path(self.folder.name, 'plates')
         plates.mkdir()
-        shutil.copyfile(ROOT / 'focus_backgrounds' / 'backgrounds' / 'deep_sea.png', plates / 'deep_sea.png')
+        shutil.copyfile(UI / 'focus_backgrounds' / 'backgrounds' / 'deep_sea.png', plates / 'deep_sea.png')
         scene = focus_view.catalog(self.res, {'focusArt': {'scenes': str(plates)}})['scenes']['deep_sea']
         self.assertEqual(scene['pictures'][0], 'https://plates.focus.example/deep_sea.png')
         self.assertEqual((scene['w'], scene['h']), (800, 480))                      # read from the picture itself
@@ -231,7 +232,7 @@ class CatalogTests(unittest.TestCase):
         stable = checkout / 'helix_model_icons' / 'hxedit'
         stable.mkdir(parents=True)
         (stable / 'FX_Delay.png').write_bytes(b'installed pack')
-        with patch.object(focus_view, 'ROOT', checkout), patch.object(focus_view, 'LOCAL_ART', {}):
+        with patch.object(focus_view, 'ROOT', checkout), patch.object(focus_view, 'UI', checkout), patch.object(focus_view, 'LOCAL_ART', {}):
             folders = focus_view.art_folders(res, {})
             self.assertEqual(folders['models'], stable)
             delay = focus_view.catalog(res, {})['models']['HD2_DelayTest']
@@ -638,7 +639,7 @@ def run_js_source(source, expression):
 
 
 def run_js(files, expression):
-    source = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in files)
+    source = '\n'.join((UI / name).read_text(encoding='utf-8') for name in files)
     # (from a file: with a long expression the script is more than a Windows command line may hold)
     import tempfile
     with tempfile.TemporaryDirectory() as folder:
@@ -734,7 +735,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(run_js(['focus_view.js'], run % json.dumps(full)), ['a:begin:1', 'c:single:3', 'd:single:4', 'e:end:5'])
 
     def test_the_bar_reads_the_presets_own_values_and_recalls_a_snapshot_as_level_presets_does(self):
-        binding = (ROOT / 'target_binding.js').read_text(encoding='utf-8')
+        binding = (UI / 'target_binding.js').read_text(encoding='utf-8')
         self.assertIn("const groupPattern = /^(?:global|snapshot[0-7])$/;", binding)
         peek = binding[binding.index('function peekGlobal'):binding.index('function recallSnapshot')]
         self.assertIn("parameter({editor, dsp: -1, blockName: group}, key).value", peek)
@@ -742,7 +743,7 @@ class ScriptTests(unittest.TestCase):
         recall = binding[binding.index('function recallSnapshot'):binding.index('// Focus Mode: a value of a block written')]
         for piece in ('index < 0 || index > 7', "string('global')", "string('@current_snapshot')", 'WRITE_FLAGS.single'):
             self.assertIn(piece, recall)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("targetBinding.recallSnapshot(editor, command.index)", script)
         self.assertIn("targetBinding.peekGlobal(editor, 'global', '@current_snapshot')", script)
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
@@ -756,7 +757,7 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(run_js(['focus_view.js'], f'focusFirstBlock({json.dumps(blocks)})'), {'dsp': 0, 'id': 'block7'})
         self.assertEqual(run_js(['focus_view.js'], f'focusFirstBlock({json.dumps(blocks[2:3])})'), {'dsp': 1, 'id': 'block0'})   # only path 2 has blocks
         self.assertIsNone(run_js(['focus_view.js'], f'focusFirstBlock({json.dumps(blocks[:2] + blocks[-1:])})'))                # an empty preset
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         pick = script[script.index("const key = state.preset ? state.preset.setlist + ':' + state.preset.number : '';"):script.index('if (wanted) select(wanted);')]
         self.assertIn('if (state.selected) pickTries = PICK_TRIES;', pick)           # never again once something was selected in it
         self.assertIn('pickTries < PICK_TRIES', pick)
@@ -773,26 +774,26 @@ class ScriptTests(unittest.TestCase):
             self.assertIsNone(run_js(['focus_view.js'], f'focusPresetNames({unread}, {{setlist: 1, number: 5, name: "Preset 5"}})'))
 
     def test_the_preset_names_are_read_like_the_ir_lists_rows_and_a_preset_loads_as_a_footswitch_loads_it(self):
-        reader = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        reader = (UI / 'nam_view.js').read_text(encoding='utf-8')
         names = reader[reader.index('    presetNames() {'):reader.index('    favoriteSlot: name =>')]
         for piece in ("findWidget(libraryRoot, 0x706c7374, 1)", "!list.readPointer().equals(known.readPointer())",
                       "count < 1 || count > 128", "getIrRow(list, index)"):
             self.assertIn(piece, names)
         for write in ('write', 'selectRow', 'clearSelection', 'appendRow', 'postMessage'):   # reading only
             self.assertNotIn(write, names)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         load = script[script.index("} else if (command.action === 'preset') {"):script.index("} else if (['add', 'remove', 'move', 'moveSplit', 'route', 'endpoint', 'assign', 'snapValue', 'splitType', 'redo', 'ir', 'undo', 'rename'].includes(command.action)) change(command);")]
         self.assertLess(load.index("endDrag('a preset change')"), load.index("send({type: 'focusPreset', number: command.number})"))
         self.assertNotIn('targetBinding', load)                                      # nothing is written to load it
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         for piece in ("'preset': view.checked_preset", 'nam_level.load_preset(number)', 'Thread(target=focus_load, args=(value, view), daemon=True).start()'):
             self.assertIn(piece, launcher)
-        page = (ROOT / 'focus_view.html').read_text(encoding='utf-8')
+        page = (UI / 'focus_view.html').read_text(encoding='utf-8')
         for piece in ("ask('preset', 'previous')", "ask('preset', 'next')", "ask('preset', index)", "message.type === 'notice'"):
             self.assertIn(piece, page)
 
     def test_change_look_asks_the_launcher_which_keeps_it_and_sends_the_looks_back(self):
-        page = (ROOT / 'focus_view.html').read_text(encoding='utf-8')
+        page = (UI / 'focus_view.html').read_text(encoding='utf-8')
         for piece in ("ask('look', {scope: 'block', preset: presetRef(), key, ...more})", "ask('look', {scope: 'preset', preset: presetRef(), scene: name})",
                       "ask('look', {scope: 'default', category: key, scene: name})", "ask('lookSave')", "message.type === 'look'",
                       "const blockKey = block => isNam(block) && Number.isInteger(block.slot) ? 'slot:' + block.slot : block.model;",
@@ -835,7 +836,7 @@ class ScriptTests(unittest.TestCase):
         for piece in ("$('cat').textContent = kindOf(block) || 'Block';", "const capturesByKind = () => namKinds().flatMap(kind => {",
                       "const list = capturesByKind();"):
             self.assertIn(piece, page)
-        card = (ROOT / 'library_card.html').read_text(encoding='utf-8')               # the same marks as the page it follows
+        card = (UI / 'library_card.html').read_text(encoding='utf-8')               # the same marks as the page it follows
         self.assertIn('#pickerBody button.scene.start { outline: 2px dashed #8a8a8a; outline-offset: 1px; }', card)
         self.assertIn('background: #e05a5b', card)
         self.assertIn('background: #e05a5b', look if 'background: #e05a5b' in look else page)
@@ -852,19 +853,19 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('if(focusMode){ if(unboundButton!=null)unboundButton.Show(Rectangle.Empty); shown=false; ShowWindow(Handle,0); return; }', helper)
         pane = (PLATFORM / 'focus_view.cs').read_text(encoding='utf-8')
         self.assertNotIn('if ((string)name == "undo")', pane)   # undo: HX Edit's own entry through the launcher, as redo
-        self.assertIn("editorEntry(editor, 0xdc, 0x51aaf0, 'undo')", (ROOT / 'target_binding.js').read_text(encoding='utf-8'))
+        self.assertIn("editorEntry(editor, 0xdc, 0x51aaf0, 'undo')", (UI / 'target_binding.js').read_text(encoding='utf-8'))
         self.assertNotIn('if ((string)name == "redo")', pane)    # redo: HX Edit's own entry through the launcher (Ctrl+Shift+Z did not reach it)
         self.assertIn("elif name in ('undo', 'redo'):", (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8'))
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("} else if (command.action === 'redo' || command.action === 'undo') {", script)
         self.assertIn("const step = () => { if (undoing) targetBinding.undo(editor); else targetBinding.redo(editor); };", script)
         self.assertIn('state.redo = targetBinding.canRedo(editor);', script)
-        binding = (ROOT / 'target_binding.js').read_text(encoding='utf-8')
+        binding = (UI / 'target_binding.js').read_text(encoding='utf-8')
         self.assertIn("editorEntry(editor, 0xe0, 0x514bb0, 'redo')", binding)
         self.assertIn("editorEntry(editor, 0xe4, 0x504630, 'can-undo-redo')", binding)
         self.assertIn('if (shift) keybd_event(0x10, 0, 0, UIntPtr.Zero);', pane)
-        self.assertNotIn('Ctrl+Y', pane + (ROOT / 'focus_view.html').read_text(encoding='utf-8'))
-        page = (ROOT / 'focus_view.html').read_text(encoding='utf-8')
+        self.assertNotIn('Ctrl+Y', pane + (UI / 'focus_view.html').read_text(encoding='utf-8'))
+        page = (UI / 'focus_view.html').read_text(encoding='utf-8')
         for piece in ("ask('undo')", "ask('redo')", "ask('snapshot', index)"):
             self.assertIn(piece, page)
 
@@ -913,7 +914,7 @@ class ScriptTests(unittest.TestCase):
         self.assertIsNotNone(room(75.2, 'HD2_ReverbDoubleTank', 'false', 'false'))
 
     def test_a_stereo_version_is_written_as_the_blocks_own_stereo_switch(self):
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         between_script = lambda text, start, end: text[text.index(start):text.index(end, text.index(start))]
         swap = between_script(script, 'function swap(command) {', 'function change(command) {')
         # (the room is checked first, then the model changed, then its stereo version set: HX Edit's own value write)
@@ -928,7 +929,7 @@ class ScriptTests(unittest.TestCase):
         follow = between_script(script, 'function followAdd(blocks) {', 'function previewStepsAt(undoing) {')
         self.assertIn('if (follow.stereo !== undefined) {', follow)
         self.assertIn('targetBinding.setStereo(editor, made.dsp, made.id, follow.stereo);', follow)
-        binding = (ROOT / 'target_binding.js').read_text(encoding='utf-8')
+        binding = (UI / 'target_binding.js').read_text(encoding='utf-8')
         block = binding[binding.index('function setStereo'):binding.index('function setValues')]
         # (only a bool, only a chain block, only a block that has the switch, kept as one undo step, and read back)
         for piece in ("typeof stereo !== 'boolean'", "storedType(editor, dsp, blockName, '@stereo', stereo)",
@@ -940,7 +941,7 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("new Set(['@model', '@position', '@path', '@type', '@stereo'])", binding)
 
     def test_a_value_is_written_with_the_flags_hx_edits_own_sliders_use(self):
-        binding = (ROOT / 'target_binding.js').read_text(encoding='utf-8')
+        binding = (UI / 'target_binding.js').read_text(encoding='utf-8')
         self.assertIn('WRITE_FLAGS = Object.freeze({single: 0x80000000, begin: 0x80000001, move: 0x80000003, end: 0x80000002,', binding)
         write = binding[binding.index('function storedType'):binding.index('function setIndex')]   # (setValue and its helpers)
         for check in ('fixedKeys.has(key)', 'placePattern.test(blockName)', "typeof value !== 'boolean'", 'Number.isFinite(value)'):
@@ -953,7 +954,7 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('writeTyped(editor, dsp, blockName, key, type, value, WRITE_FLAGS[phase])', write)
         self.assertTrue(focus_view.write_notify({}))
         self.assertFalse(focus_view.write_notify({'focusWriteNotify': False}))
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("targetBinding.setValue(target, dsp, id, key, value, 'refresh')", script)
         self.assertEqual(script.count('finish('), 11)   # (R5: a value in another snapshot once recalled)   # (R7: and an input's or an output's place)   # (and a value in another snapshot, a capture added in one step, an IR)                       # defined once; after a single change, each way a drag ends, a capture, an added capture
 
@@ -963,7 +964,7 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('if (!OnUi(Shutdown)) Environment.Exit(0);', pane)
 
     def test_wide_gear_stands_larger_than_a_square_box_would_leave_it(self):
-        page = (ROOT / 'focus_view.html').read_text(encoding='utf-8')
+        page = (UI / 'focus_view.html').read_text(encoding='utf-8')
         rule = page[page.index('function focusGearBox('):page.index('function place() {')]
         box = lambda shape, widest=800: run_js_source(rule, f'focusGearBox(400, {shape}, {widest})')
         self.assertEqual(box(0.6), {'w': 400, 'h': 400})                             # a pedal: as before, 400 high
@@ -1008,7 +1009,7 @@ class WiringTests(unittest.TestCase):
             self.assertIn(piece, launcher)
 
     def test_the_script_writes_only_values_and_a_selection_is_a_click_on_the_chain(self):
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         for other in ('writeValue', '.restore(', 'Interceptor.replace', 'writePointer', 'writeU32'):
             self.assertNotIn(other, script)
         # The Workbench's chain changes, each once, only inside change() (test_workbench has their checks).
@@ -1027,7 +1028,7 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(script.count('targetBinding.setValue('), 7)   # (R5: a value in another snapshot once recalled)   # (R7: and an input's or an output's place)   # (and a value in another snapshot)      # the write, a drag closed for the pane (twice), the refresh
         self.assertIn('namView.clickChainPoint(spot.x, spot.y)', script)
         self.assertIn('onFloor = captures(onFloor); header = presetHeader(); plainIrs = readIrs(plainIrs);', script)   # the captures are listed whatever the preset holds
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         click = view[view.index('clickChainPoint(x, y)'):view.index('// Main-window client coordinates of the pointer')]
         self.assertIn('!inChain(x, y)', click)                            # never a click outside the chain
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
@@ -1035,25 +1036,27 @@ class WiringTests(unittest.TestCase):
         # a value, a model or a capture from the page is checked before it is sent (pane_request, for either pane)
         for piece in ("'set': view.checked_set", "'model': view.checked_model", "'capture': view.checked_capture", 'command = check(value) if shown else None'):
             self.assertIn(piece, launcher)
-        binding = (ROOT / 'target_binding.js').read_text(encoding='utf-8')
+        binding = (UI / 'target_binding.js').read_text(encoding='utf-8')
         peek = binding[binding.index('function peekValue'):binding.index("// Focus Mode's top bar: a value of the preset itself")]
         self.assertIn('parameter(', peek)
         self.assertNotIn('writeValue', peek)
 
     def test_the_package_carries_the_page_the_script_and_the_pane(self):
-        # the Electron bundle copies backend/src (and platform/<host>) whole, on both systems
-        for name in ('focus_view.py', 'focus_view.js', 'focus_view.html'):
+        # the Electron bundle copies backend/src and frontend/ui (and platform/<host>) whole, on both systems
+        for name in ('focus_view.py',):
             self.assertTrue((ROOT / name).is_file())
+        for name in ('focus_view.js', 'focus_view.html'):
+            self.assertTrue((UI / name).is_file())
         # the pane's C# source is a Windows native piece
         self.assertTrue((PLATFORM / 'focus_view.cs').is_file())
 
     def test_the_page_is_local_and_asks_only_for_what_the_launcher_checks(self):
-        page = (ROOT / 'focus_view.html').read_text(encoding='utf-8')
+        page = (UI / 'focus_view.html').read_text(encoding='utf-8')
         self.assertNotIn('http://', page)
         self.assertEqual(page.count('https://'), 0)                      # no font, script or picture from the internet
         self.assertIn("ask('exit')", page)
         self.assertIn("ask('select', {dsp: b.dsp, id: b.id})", page)
-        shared = (ROOT / 'pane_controls.js').read_text(encoding='utf-8')               # its controls' writes, shared with the Workbench
+        shared = (UI / 'pane_controls.js').read_text(encoding='utf-8')               # its controls' writes, shared with the Workbench
         self.assertIn('<script src="pane_controls.js"></script>', page)
         self.assertIn("ask('set', {dsp: block.dsp, id: block.id, key, value, phase})", shared)
         # (another model for the block, or the other version of the same one: HX Edit's Stereo folder's stereo version)

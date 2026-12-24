@@ -24,8 +24,10 @@ from tone3000 import (API_HOSTS, ORIGIN, ToneError, get_tone, prepare_model, rem
                       tone_url)
 from tone_browser import ToneBrowser
 
+import ui_assets
 
-CARD = Path(__file__).with_name('tone_card.html')
+
+CARD = ui_assets.UI / 'tone_card.html'
 KEY_HELP = ('Set a TONE3000 Publishable Key with the TONE3000 key button, or set T3K_PUBLISHABLE_KEY. '
             'Find it under TONE3000 → Settings → API Keys; never use a Secret Key.')
 # The key saved once (setup.ps1 or the app's TONE3000 key window asks for it), read when T3K_PUBLISHABLE_KEY is not set.
@@ -142,8 +144,8 @@ def import_summary(stats):
 
 
 # The popped-out window's side panel (T4, 2026-11-25): the same Plays on row and tone card as the Workbench's tray.
-SIDE = Path(__file__).with_name('tone_side.html')
-CAPTURE_ICONS = Path(__file__).with_name('nam_capture_icons')
+SIDE = ui_assets.UI / 'tone_side.html'
+CAPTURE_ICONS = ui_assets.UI / 'nam_capture_icons'
 _picture_uris = {}
 
 

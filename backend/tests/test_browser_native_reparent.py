@@ -11,7 +11,7 @@ import subprocess
 import pytest
 
 from tone_browser import ROOT, SDK_VERSION
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='Windows WebView2/native HWND test')

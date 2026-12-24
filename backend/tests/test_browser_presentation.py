@@ -7,7 +7,7 @@ import subprocess
 import pytest
 
 from tone_browser import ROOT, SDK_VERSION
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 
 
 def method(source, name):

@@ -8,7 +8,8 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-PLATFORM = ROOT.parent / 'platform' / 'windows'
+PLATFORM = ROOT.parent.parent / 'frontend' / 'platform' / 'windows'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_workbench import NODE, run_js  # noqa: E402
@@ -16,8 +17,12 @@ from test_focus_view import run_js_source  # noqa: E402
 
 
 def text(name):
-    path = ROOT / name
-    return (path if path.is_file() else PLATFORM / name).read_text(encoding='utf-8')
+    path = UI / name
+    if not path.is_file():
+        path = ROOT / name
+    if not path.is_file():
+        path = PLATFORM / name
+    return path.read_text(encoding='utf-8')
 
 
 def between(whole, start, end):

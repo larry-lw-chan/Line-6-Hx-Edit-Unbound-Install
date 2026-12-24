@@ -9,6 +9,8 @@ import hashlib
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+import ui_assets
+
 EXE_SHA256 = 'f7faac4996164f9039c9ae3ca8d85cd135c5bceae8a511c8921a1244046cab66'
 # Wide enough for the TONE3000 wordmark at nearly full button height (at 15 px it was too small to
 # read: its red and blue layers became one-pixel slivers).
@@ -26,7 +28,7 @@ def _verify_executable(app: Path) -> None:
 
 # Stylized "TONE3000" images for the three widths (make_category_icons.banner_buttons), added to
 # the copied main.imb. Four frames each. Without a bundle the buttons keep their text labels.
-IMAGES = Path(__file__).with_name('nav_images')
+IMAGES = ui_assets.UI / 'nav_images'
 BUTTON_IMAGES = {'t3bf': (7003, 't3_browse.png'), 't3bc': (7004, 't3_wordmark.png'), 't3bi': (7005, 't3_short.png')}
 
 

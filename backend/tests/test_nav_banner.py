@@ -12,6 +12,7 @@ import pytest
 from nav_resources import BUTTONS, EXE_SHA256, navigation_xml, patch_navigation_resources, library_navigation_xml
 
 SOURCE = Path(__file__).resolve().parents[1] / 'src'
+UI = SOURCE.parent.parent / 'frontend' / 'ui'
 # A prepared copy of stock HX Edit 3.82 kept outside the repository; tests that need it skip without it.
 FIXTURE = SOURCE.parents[2] / 'research/hx-edit-nam-review/floor-port/integrated-candidate-53/app'
 MINIMAL = b'''<xg><panel_widget id="edvw"><panel_widget id="udpl"><pushbutton_widget id="redb"/></panel_widget>
@@ -98,7 +99,7 @@ def test_every_runtime_guard_matches_pinned_native_bytes():
     count = struct.unpack_from('<H', data, pe + 6)[0]
     section = pe + 24 + struct.unpack_from('<H', data, pe + 20)[0]
     sections = [struct.unpack_from('<IIII', data, section + i * 40 + 8) for i in range(count)]
-    guards = re.findall(r"'([0-9a-f]+)': '([0-9a-f]+)'", (SOURCE / 'nav_banner.js').read_text())
+    guards = re.findall(r"'([0-9a-f]+)': '([0-9a-f]+)'", (UI / 'nav_banner.js').read_text())
     assert len(guards) == 10
     for encoded_rva, expected in guards:
         rva = int(encoded_rva, 16)

@@ -9,9 +9,10 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
     frontend/vendor/backend/
       runtime/                 python-build-standalone (installed with uv): bin/python3.13 on macOS, python.exe on
                                Windows, and its lib/ or Lib/
-      src/                     backend/src: the Python modules, workbench.html, its page modules and pictures
-      platform/macos/          (macOS) backend/platform/macos: the injected Frida scripts and the ObjC sources
-      platform/windows/        (Windows) backend/platform/windows: the C# helpers and the launcher sources
+      src/                     backend/src: the Python modules
+      ui/                      frontend/ui: the Workbench and Focus pages, their JavaScript and pictures
+      platform/macos/          (macOS) frontend/platform/macos: the injected Frida scripts and the ObjC sources
+      platform/windows/        (Windows) frontend/platform/windows: the C# helpers and the launcher sources
       lib/helix-lt-nam/        the converter tools: workbench_demo.py and start-hx-edit-nam-macos.py look in lib/
                                (beside src/, as in a checkout's repository root)
       src/gadget.dylib, src/tone-browser-macos.dylib   the live HX Edit NAM session (macOS arm64), when buildable
@@ -64,7 +65,7 @@ GADGET_URL = ("https://github.com/frida/frida/releases/download/17.5.2/"
 IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
 # The native platform folders keep their committed binaries (Windows's NamLibrary.exe).
 PLATFORM_IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", ".DS_Store")
-MANAGED = ("src", "platform", "lib", "runtime", "art")
+MANAGED = ("src", "ui", "platform", "lib", "runtime", "art")
 
 
 def default_arch() -> str:
@@ -107,10 +108,21 @@ def copy_platform(output: Path) -> Path:
     """The host's native pieces beside src/: on macOS the scripts start-hx-edit-nam-macos.py injects into HX Edit and
     the ObjC sources the .dylibs are built from; on Windows the C# helpers and the launcher sources."""
     name = "windows" if sys.platform == "win32" else "macos"
-    source = BACKEND / "platform" / name
+    source = FRONTEND / "platform" / name
     target = output / "platform" / name
     shutil.copytree(source, target, ignore=PLATFORM_IGNORE)
     say(f"platform: {target}")
+    return target
+
+
+def copy_ui(output: Path) -> Path:
+    """The GUI's own folder beside the backend: workbench.html/focus_view.html, their JavaScript and pictures."""
+    source = FRONTEND / "ui"
+    if not (source / "workbench.html").is_file():
+        raise SystemExit(f"frontend/ui was not found under {FRONTEND}.")
+    target = output / "ui"
+    shutil.copytree(source, target, ignore=IGNORE)
+    say(f"ui: {target}")
     return target
 
 
@@ -278,6 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     output.mkdir(parents=True, exist_ok=True)
     clean(output)
     copy_app(output)
+    copy_ui(output)
     copy_platform(output)
     converter = copy_converter(output, args.firmware_checkout)
     runtime = None if args.skip_runtime else install_runtime(output, args.arch)

@@ -30,9 +30,11 @@ import urllib.request
 import zipfile
 
 import floor_store
+import ui_assets
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+UI = ui_assets.UI
 DATA = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM'
 STORE_FILE, SENT_FILE, LOOK_FILE = 'floor-send.json', 'floor-sent.json', 'floor-look.json'
 RESTART_FILE = 'floor-restart.json'     # a send (or a look) the Floor shows only after a restart, until it restarts
@@ -245,11 +247,11 @@ def gear_folder(settings=None):
 def models_folder(settings=None, out=None):
     """A folder of every model picture under HX Edit's file names, real gear first (when chosen) and the 3D set after it,
     as hx-unbound-floor's hxart_from_pack.py makes it. Only files that changed are copied."""
-    table = json.loads((HERE / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8'))['icons']
+    table = json.loads((UI / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8'))['icons']
     real = gear_folder(settings)
     out = Path(out) if out else FLOOR_MODELS / ('models-' + (real.name if real else '3d'))
     out.mkdir(parents=True, exist_ok=True)
-    stock = HERE / 'helix_model_icons' / 'hxedit'
+    stock = UI / 'helix_model_icons' / 'hxedit'
     sharp = ROOT / 'art' / 'helix-gear-art'          # setup.ps1's art pack: the 3D renders at full size
     counts = {'real': 0, '3d': 0}
     for name, entry in table.items():
@@ -340,7 +342,7 @@ def store_contents(library, memory, settings=None, models=None):
         listed.setdefault(str(slot), None)
     backgrounds = store.get('backgrounds')
     if not backgrounds:
-        raise SendError('This editor has no backgrounds folder (src/focus_backgrounds).')
+        raise SendError('This editor has no backgrounds folder (frontend/ui/focus_backgrounds).')
     backgrounds['cutout'] = True
     assign = backgrounds['assign']
     if not isinstance(assign.get('scenes'), list):              # (a choice kept without its scenes list)

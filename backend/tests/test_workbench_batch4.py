@@ -8,6 +8,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -16,7 +17,7 @@ from test_focus_view import NODE, run_js  # noqa: E402
 
 
 def page():
-    return (ROOT / 'workbench.html').read_text(encoding='utf-8')
+    return (UI / 'workbench.html').read_text(encoding='utf-8')
 
 
 def launcher():

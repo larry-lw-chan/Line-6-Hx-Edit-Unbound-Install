@@ -9,6 +9,7 @@ import unittest
 from floor_memory import FloorMemory
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 CONTENT = 'a' * 64
 
 
@@ -97,7 +98,7 @@ memory.set(20,{name:'New name',contentId:'d'.repeat(64)});memory.set(127,{name:'
 automatic.invalidate();automatic.requestVerification();tick();tick(1501);tick();
 assert.deepEqual(exportsMade,[20,127]);assert.equal(statuses.at(-1).state,'complete');
 '''
-        source = (ROOT / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
+        source = (UI / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
         run = subprocess.run(['node'], input=source + '\n' + code, capture_output=True, text=True,
                              encoding='utf-8', timeout=15)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -136,7 +137,7 @@ automatic.host({generation:1,ready:true,present:false});assert.equal(automatic.n
 const plain=createAutomaticSlotDiscovery({now:()=>now,status:()=>{},prepare:()=>{},export:()=>true,remembered:()=>true});
 plain.host({generation:0,ready:true,present:true});assert.equal(plain.needsSnapshot(),false);
 '''
-        source = (ROOT / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
+        source = (UI / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
         run = subprocess.run(['node'], input=source + '\n' + code, capture_output=True, text=True,
                              encoding='utf-8', timeout=15)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -145,7 +146,7 @@ plain.host({generation:0,ready:true,present:true});assert.equal(plain.needsSnaps
         # First Candidate62 session on the Floor: the slot check's signature is the name plus the
         # bytes after it in the row (about 250 characters, different on every launch). Using it as
         # the name stored 2 of 27 slots and would have matched none of them next time.
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         methods = view[view.index('    acceptRememberedSlot(slot) {'):view.index('    invalidateVerifiedSlots(')]
         snapshot = view[view.index('  function discoverySnapshot('):view.index('  function exportDiscoverySlot(')]
         code = r'''
@@ -217,7 +218,7 @@ class PresetUsageTests(unittest.TestCase):
             self.assertRegex(stored['presets']['3:12']['seen'], r'^\d{4}-\d{2}-\d{2}$')
 
     def test_the_preset_header_and_the_warning(self):
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         unpack = view[view.index('  function unpackPresetHeader(bytes) {'):view.index('  function currentPresetHeader() {')]
         using = view[view.index('  function presetLabel(entry, setlist) {'):view.index('  function confirmClearUsed(')]
         code = r'''
@@ -257,7 +258,7 @@ assert.deepEqual(presetsUsing([29]),[]);
 
 class LenientPresetSlotsTests(unittest.TestCase):
     def test_the_record_reads_slots_where_the_strict_check_gives_up(self):
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         strict = view[view.index('function presetIrSlots(tree, irParameters) {'):view.index('// The IR slots a preset uses, for the record')]
         lenient = view[view.index('function presetIrSlotsLenient('):view.index('function previewSlotUnused(')]
         code = strict + lenient + r'''
@@ -292,7 +293,7 @@ class PickerSideTests(unittest.TestCase):
             self.assertEqual(FloorMemory(folder).sides(), {'Amp': 1, 'NAM Amp': 99})
 
     def test_capture_sides_and_the_tagged_rows(self):
-        view = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        view = (UI / 'tone_view.js').read_text(encoding='utf-8')
         sides = view[view.index('  const SIDE_ALL = 99'):view.index('  function shownCategory() {')]
         code = r'''
 const assert=require('node:assert/strict');
@@ -337,7 +338,7 @@ class FavoriteSlotsTests(unittest.TestCase):
             self.assertEqual(again.presets(), [])
 
     def test_which_favorites_are_noted_and_removed(self):
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         constants = view[view.index('  const NAM_MODEL_IDS'):view.index('  const favoriteSlots')]
         logic = view[view.index('  function favoriteChanges('):view.index('  function noteFavoriteEvent(')]
         code = constants + logic + r'''
@@ -375,7 +376,7 @@ assert.deepEqual(favoritesPlaying(list,[18],new Map()),[]);                     
         # Wired in: noted from HX Edit's notifications, removed after the Clear goes out, guarded by bytes.
         self.assertIn('if (favoriteEvent.test(event)) noteFavoriteEvent(event, notificationIndex(args[1]));', view)
         self.assertIn('function flushFavoriteNotes() {', view)          # taken from HX Edit's favorites reload
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn("namView.flushFavoriteNotes?.();", tone)
         self.assertIn("'3c90c0': '558bec6aff68e252'", tone)
         self.assertIn('this.context.ecx.readPointer().equals(address(0x8d948c))', view)
@@ -390,7 +391,7 @@ class FavoriteRowsTests(unittest.TestCase):
     """HX Edit's favorite rows of a NAM block: the capture's name, category and picture."""
 
     def test_the_default_name_is_the_capture(self):
-        view = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        view = (UI / 'tone_view.js').read_text(encoding='utf-8')
         name = view[view.index('  function favoriteName(capture) {'):view.index('  function favoriteRow(')]
         code = "const assert=require('node:assert/strict');const tiles=[{block:'NAM A2 Lite'}];\n" + name + r'''
 assert.equal(favoriteName({name:'Jcm800'}),'Jcm800');
@@ -403,7 +404,7 @@ assert.equal(favoriteName({name:'  '}),'NAM A2 Lite');
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn('if (favoriteRow(this.context.ecx, args, this.returnAddress)) return;', view)
         self.assertIn("NEW_FAVORITE_ROW = 0x25df6a", view)
-        nam_view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        nam_view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         self.assertIn('favoriteSlot: name => favoriteSlots.has(name) ? favoriteSlots.get(name) : null,', nam_view)
 
 

@@ -23,6 +23,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 HX_EDIT = Path(os.environ.get('HX_EDIT_EXE', r'C:\Program Files (x86)\Line6\HX Edit\HX Edit.exe'))
 
 try:
@@ -33,7 +34,7 @@ except ImportError:  # pragma: no cover - the replay of the stub needs it
 
 
 def view_text():
-    return (ROOT / 'tone_view.js').read_text(encoding='utf-8').replace('\r\n', '\n')
+    return (UI / 'tone_view.js').read_text(encoding='utf-8').replace('\r\n', '\n')
 
 
 def side_code(view, start_marker):

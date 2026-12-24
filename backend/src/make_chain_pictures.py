@@ -25,6 +25,8 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageStat
 
+import ui_assets
+
 ROOT = Path(__file__).resolve().parent
 CATALOG = Path(r'C:\Program Files (x86)\Line6\HX Edit\res\HX_ModelCatalog.json')
 SIZE, FIT, RING, RADIUS = 38, 28, 2, 7     # the chain icon's size; the gear's longest side; the ring
@@ -160,9 +162,9 @@ def large_picture(source, target, colour, off=False, glow=True):
 
 def main(argv):
     catalog = catalog_colours(Path(argv[0]) if argv else CATALOG)
-    renders = json.loads((ROOT / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8'))['icons']
+    renders = json.loads((ui_assets.UI / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8'))['icons']
     made = 0
-    models, captures = ROOT / 'helix_model_icons', ROOT / 'nam_capture_icons'
+    models, captures = ui_assets.UI / 'helix_model_icons', ui_assets.UI / 'nam_capture_icons'
     sets = (('chain', chain_picture), ('chain_large', large_picture))
     for folder, _ in sets:
         for root in (models, captures):

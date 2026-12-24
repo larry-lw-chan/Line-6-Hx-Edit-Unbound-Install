@@ -11,6 +11,7 @@ from unittest.mock import patch
 import test_preview_cleanup_lifecycle as lifecycle
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 
 
 class WorkbenchLibraryVisibilityTests(unittest.TestCase):
@@ -47,7 +48,7 @@ class WorkbenchLibraryVisibilityTests(unittest.TestCase):
         self.assertEqual(set(posted), {True})
 
     def test_the_slot_check_traces_where_its_pause_is_decided(self):
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         self.assertIn("slotCheckTrace('slot-changed', resumed);", view)
         self.assertIn("slotCheckTrace('workflow-ended', resumed);", view)
         self.assertIn("slotCheckTrace('library-' + (value ? 'shown' : 'hidden'), null);", view)

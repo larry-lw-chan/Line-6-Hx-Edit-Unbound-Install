@@ -12,7 +12,8 @@ from unittest.mock import Mock, patch
 from tone_preview import TonePreview
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-TONE = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+TONE = (UI / 'tone_view.js').read_text(encoding='utf-8')
 
 
 class Browser:
@@ -591,7 +592,7 @@ class NavigationNativeTests(unittest.TestCase):
 
     def test_only_nam_rows_of_the_ir_list_are_marked_in_its_own_colour_order(self):
         # HX Edit's IR list paints its rows itself; the marks recolour them.
-        view = (Path(__file__).resolve().parents[1] / 'src' / 'nam_view.js').read_text(encoding='utf-8')
+        view = (Path(__file__).resolve().parents[2] / 'frontend' / 'ui' / 'nam_view.js').read_text(encoding='utf-8')
         body = view[view.index('  function irListRow('):view.index('  function installIrMarks(')]
         result = json.loads(subprocess.run(['node', '-e', '''
           const P = n => ({n, isNull: () => n === 0, equals: o => o.n === n,

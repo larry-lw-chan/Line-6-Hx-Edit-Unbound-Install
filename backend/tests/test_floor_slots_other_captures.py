@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -53,16 +54,16 @@ class OtherCapturesTests(unittest.TestCase):
         self.assertIsNone(view.checked_clear({'slots': [21]}))                 # the loaded preset uses it
 
     def test_the_scripts_read_and_send_them(self):
-        nam_view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        nam_view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         self.assertIn('otherCaptures() {', nam_view)
         self.assertIn("if (listed.has(slot) || !(Object.hasOwn(profiles, slot) || ledger.has(slot))) continue;", nam_view)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn('otherCaptures = readOthers(otherCaptures);', script)
         self.assertIn('state.otherCaptures = otherCaptures;', script)
-        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn('workbenchSlotRows(state.captures, state.irs, state.otherCaptures)', page)
         # the chooser itself is unchanged: the lowest empty row of HX Edit's IR list
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn('const slot = namView.freeSlots(AUDITION_SLOT).find(value => value >= 1 && value <= 127);', tone)
 
 

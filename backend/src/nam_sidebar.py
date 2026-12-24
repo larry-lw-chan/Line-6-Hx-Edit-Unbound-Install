@@ -15,8 +15,9 @@ from time import monotonic
 
 from nam_library import GEARS, INSTRUMENTS, VERSIONS, instrument_of
 
+import ui_assets
 
-PLATFORM = Path(__file__).resolve().parent.parent / 'platform' / 'windows'
+PLATFORM = ui_assets.PLATFORM / 'windows'
 
 
 GROUPS = {'amp': 'amp-only', 'amp-cab': 'amp+cab', 'pedal': 'pedals',

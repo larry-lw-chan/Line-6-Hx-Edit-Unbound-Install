@@ -12,10 +12,14 @@ import nam_library
 from nam_library import Library
 
 SRC = Path(__file__).resolve().parents[1] / 'src'
+UI = SRC.parent.parent / 'frontend' / 'ui'
 
 
 def text(name):
-    return (SRC / name).read_text(encoding='utf-8')
+    path = UI / name
+    if not path.is_file():
+        path = SRC / name
+    return path.read_text(encoding='utf-8')
 
 
 class VersionOnBlockTests(unittest.TestCase):

@@ -13,6 +13,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_workbench import NODE, run_js  # noqa: E402
@@ -83,13 +84,13 @@ class OwnStepsTests(unittest.TestCase):
         self.assertEqual(self.offered(None, None, None, None), {'undo': True, 'redo': False})
 
     def test_the_page_and_the_script_use_them(self):
-        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn('const can = workbenchUndoRedo(state.undo, state.redo, ownSteps, redoTrack);', page)
         self.assertIn("$('undo').disabled = !can.undo;", page)
         self.assertIn("$('redo').disabled = !can.redo;", page)
         self.assertIn('ownSteps = workbenchOwnSteps(ownSteps, state.undoAt, preset, state.undoSize);', page)
         self.assertIn('redoTrack = workbenchRedo(redoTrack, ownSteps.steps, ownSteps.preset,', page)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertNotIn('state.undo = state.undoAt > 0', script)
         self.assertIn('state.undo = targetBinding.canUndo ? targetBinding.canUndo(editor) : null;', script)
         self.assertIn("const size = editor.add(0x290).readS32();", script)
@@ -97,7 +98,7 @@ class OwnStepsTests(unittest.TestCase):
         # (a capture add traces HX Edit's undo index before it, after it and after the refresh write: one live add made
         # two records once, 2026-11-25 00:47:20)
         self.assertIn("stage: 'add-capture-one-step', slot: command.slot, undo: [before, added, undoIndex()]", script)
-        binding = (ROOT / 'target_binding.js').read_text(encoding='utf-8')
+        binding = (UI / 'target_binding.js').read_text(encoding='utf-8')
         self.assertIn("return !entry(editor, 0).isNull();", binding)
         self.assertIn('canRedo, canUndo,', binding)
 
@@ -129,7 +130,7 @@ class OneStepPerChoiceTests(unittest.TestCase):
         self.assertFalse(self.repeat(cap, {'dsp': 0, 'id': 'block4'}, {'slot': 22}, 1100))
 
     def test_the_page_and_the_script_ask_once(self):
-        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         # (the choice is the model, or its stereo version picked from HX Edit's Stereo folder)
         self.assertIn("else if ((symbol !== block.model || (version !== null && version !== stereoBlock(block))) &&", page)
         self.assertIn("!workbenchSwapRepeat(swapAsked, block, choice, Date.now())) {", page)
@@ -137,7 +138,7 @@ class OneStepPerChoiceTests(unittest.TestCase):
         # (the row clicked shows as in use at once; a refusal redraws the list as it was)
         self.assertIn("choice.classList.add('on'); choice.querySelector('i').textContent = 'in use';", page)
         self.assertIn("addFollow = null; swapAsked = null; replaced = null; toast(message.text);", page)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn('fresh = targetBinding.peekModel(editor, block.dsp, block.id);', script)
         self.assertIn("stage: 'swap-same', action: command.action, to: next", script)
 

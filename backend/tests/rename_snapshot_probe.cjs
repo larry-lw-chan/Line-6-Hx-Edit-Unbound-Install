@@ -3,7 +3,7 @@
 // rename writes it (dsp -1, "snapshot<n>", "@name", a String), with the single-change flag (one undo step) and then the
 // refresh flag (HX Edit's own views), and read back. A fake Frida world: the edit buffer is a map.
 const assert = require('node:assert/strict');
-const {installTargetBinding: install, targetBindingGuards: guards} = require('../src/target_binding.js');
+const {installTargetBinding: install, targetBindingGuards: guards} = require('../../frontend/ui/target_binding.js');
 const memory = new Map(), text = new Map(), native = new Map();
 let address = 0x20000000, constructions = 0, destructions = 0, writes = [], refuse = false, ignore = false;
 class Pointer {

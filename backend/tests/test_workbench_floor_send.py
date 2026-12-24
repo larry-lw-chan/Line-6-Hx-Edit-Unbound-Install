@@ -17,6 +17,7 @@ from unittest import mock
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(ROOT))
 
 import floor_send  # noqa: E402
@@ -1202,8 +1203,8 @@ class PaneTests(unittest.TestCase):
 class WiringTests(unittest.TestCase):
     def test_every_floor_look_has_the_tab_and_the_line(self):
         script = '<script src="floor_packs.js"></script>'
-        workbench_page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
-        focus_page = (ROOT / 'focus_view.html').read_text(encoding='utf-8')
+        workbench_page = (UI / 'workbench.html').read_text(encoding='utf-8')
+        focus_page = (UI / 'focus_view.html').read_text(encoding='utf-8')
         # The Workbench, Classic+ and Rig on stage: one drawLook; Art packs after a divider, the line in the other tabs
         self.assertIn(script, workbench_page)
         self.assertIn("['defaults', 'Defaults'], ['packs', 'Art packs']]", workbench_page)
@@ -1224,7 +1225,7 @@ class WiringTests(unittest.TestCase):
         import nam_library
         page = nam_library.render_library({}, {}, None)
         self.assertIn('function ArtPacks(send, options)', page)
-        card = (ROOT / 'library_card.html').read_text(encoding='utf-8')
+        card = (UI / 'library_card.html').read_text(encoding='utf-8')
         self.assertIn('data-tab="look" aria-selected="true">Look</button><span class="div"></span><button role="tab" data-tab="packs">Art packs</button>', card)
         for asked in ("host?.postMessage('floorCheck')", "host?.postMessage('floorUse:' + more.choice)", "host?.postMessage('floorSend')",
                       "host?.postMessage('floorApply')", "host?.postMessage('artGet:' + more.variant)"):
@@ -1236,7 +1237,7 @@ class WiringTests(unittest.TestCase):
                 self.assertNotIn(gone, text)
 
     def test_each_layout_reaches_floor_look(self):
-        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn("button('look', 'Floor look', 'floor', '', 'Floor look: in place of the Edit area')", page)   # Classic+'s tools
         self.assertIn("button('look', 'Floor look', 'floor', 'un', 'Floor look: under the chain')", page)          # the rail
         self.assertIn("button.onclick = () => setView('open', 'look');", page)                                       # the stage's Scene
@@ -1287,7 +1288,7 @@ const chip = P.FloorChip((d, more) => asked.push(more ? [d, more] : [d]), {openP
 """
 
     def source(self):
-        return self.DOC + (ROOT / 'floor_packs.js').read_text(encoding='utf-8') + self.HELP
+        return self.DOC + (UI / 'floor_packs.js').read_text(encoding='utf-8') + self.HELP
 
     def draw(self, state, then=''):
         # (Art packs asked for its state once as it was made: what a test clicks is what follows)
@@ -1625,7 +1626,7 @@ const chip = P.FloorChip((d, more) => asked.push(more ? [d, more] : [d]), {openP
     def test_packs_state_and_the_words_agree(self):
         # the Python state, as it is sent, drawn by the page: every headline key it makes has its sentence
         source = (ROOT / 'floor_send.py').read_text(encoding='utf-8')
-        packs = (ROOT / 'floor_packs.js').read_text(encoding='utf-8')
+        packs = (UI / 'floor_packs.js').read_text(encoding='utf-8')
         import re
         keys = set(re.findall(r"headline = (?:dict\([^)]*key=|\{)'key': '([a-z-]+)'", source)) | set(re.findall(r"key='([a-z-]+)'", source))
         self.assertGreaterEqual(len(keys), 12)

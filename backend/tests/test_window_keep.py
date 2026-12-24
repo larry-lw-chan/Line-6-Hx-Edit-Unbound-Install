@@ -5,6 +5,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 NODE = shutil.which('node')
 
 # A fake Frida world: base 0x400000, one window that is visible or not, and the helper hook.
@@ -25,7 +26,7 @@ globalThis.Process = { arch: 'ia32', pointerSize: 4, mainModule: { base: new P(0
 globalThis.NativeFunction = function () { return () => visible; };
 globalThis.Interceptor = { attach(at, callbacks) { hook = { at: at.v, ...callbacks }; return { detach() {} }; } };
 globalThis.send = m => sent.push(m);
-""" + (ROOT / 'window_keep.js').read_text(encoding='utf-8') + r"""
+""" + (UI / 'window_keep.js').read_text(encoding='utf-8') + r"""
 installWindowKeeper();
 function call(returnAddress, hwnd, isVisible) {
   visible = isVisible; const args = [new P(hwnd)];

@@ -12,8 +12,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
+UI = ROOT.parent / 'frontend' / 'ui'
 NODE = shutil.which('node')
-TONE = (SRC / 'tone_view.js').read_text(encoding='utf-8')
+TONE = (UI / 'tone_view.js').read_text(encoding='utf-8')
 
 
 def function(name):
@@ -110,7 +111,7 @@ class KnobTests(unittest.TestCase):
 @unittest.skipUnless(NODE, 'Node.js is not installed')
 class SlotCountTests(unittest.TestCase):
     def test_each_slot_counts_once(self):
-        layout = (SRC / 'workbench_layout.js').as_posix()
+        layout = (UI / 'workbench_layout.js').as_posix()
         # (during the slot check after a preset change: the captures seen before are still listed, and the same slots
         # again as other captures)
         captures = [{'slot': s, 'name': 'c%d' % s} for s in range(1, 24)]
@@ -123,7 +124,7 @@ class SlotCountTests(unittest.TestCase):
         self.assertEqual(found[1], {'captures': 0, 'irs': 0, 'used': 0})
 
     def test_the_captures_meter_and_the_tray_count_that_way(self):
-        page = (SRC / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn('const slotCount = workbenchSlotCount(state.captures, state.irs, state.otherCaptures);', page)
         self.assertIn("const caps = slotCount.captures + (state.slot128 ? 1 : 0), irs = slotCount.irs,", page)
         self.assertIn('const floorUsed = () => workbenchSlotCount(state.captures, state.irs, state.otherCaptures).used;', page)

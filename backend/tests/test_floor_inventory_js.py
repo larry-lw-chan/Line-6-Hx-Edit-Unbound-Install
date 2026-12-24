@@ -7,12 +7,13 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for native JavaScript replay')
 class NativeInventoryTests(unittest.TestCase):
     def node(self, files, code):
-        source = '\n'.join((ROOT / file).read_text(encoding='utf-8') for file in files)
+        source = '\n'.join((UI / file).read_text(encoding='utf-8') for file in files)
         run = subprocess.run(['node'], input=source + '\n' + code,
                              capture_output=True, text=True, encoding='utf-8', timeout=15)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -82,7 +83,7 @@ assert.deepEqual(createLibrarySlotLedger().entries(),[]);
 ''')
 
     def test_friendly_caption_preserves_slot_identity_and_capacity(self):
-        source = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        source = (UI / 'nam_view.js').read_text(encoding='utf-8')
         helper = source[source.index('function friendlyNamCaption('):source.index('function installNamView(')]
         self.node([], helper + r'''
 const assert=require('node:assert/strict');
@@ -109,7 +110,7 @@ assert.equal(friendlyNamCaption(128,raw,raw,undefined),raw);
 ''')
 
     def test_use_on_floor_requires_current_content_identity(self):
-        source = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        source = (UI / 'nam_view.js').read_text(encoding='utf-8')
         begin = source.index('    verifiedCaptureSlot(identity, requestedSlot, version, ask = true) {')
         getter = source[begin:source.index('\n    },', begin) + 7]
         self.node(['library_slot_state.js'], r'''
@@ -133,7 +134,7 @@ present=false;assert.equal(view.verifiedCaptureSlot(identity),null);
 ''')
 
     def test_preview_clear_checks_other_blocks_and_every_snapshot(self):
-        source = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        source = (UI / 'nam_view.js').read_text(encoding='utf-8')
         helpers = source[:source.index('function installNamView(')]
         self.node([], helpers + r'''
 const assert=require('node:assert/strict'), models={NAM:['Index'],IR:['Index'],Stock:[]};
@@ -478,7 +479,7 @@ assert.equal(messages.at(-1).stage,'discarded');observer.close();
 ''')
 
     def test_actual_view_adapter_exports_exact_slot_without_selecting_or_importing(self):
-        source = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        source = (UI / 'nam_view.js').read_text(encoding='utf-8')
         adapter = source[source.index('  const discoveryCount ='):source.index('  // HXCustomTab')]
         self.node(['native_export_observer.js'], r'''
 const assert=require('node:assert/strict');let next=0x1000;const mem=new Map();
@@ -521,8 +522,8 @@ assert.deepEqual(calls,[]);
 ''')
 
     def test_actual_commit_presents_without_another_scan_and_idle_changes_are_coalesced(self):
-        view_source = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
-        automatic = (ROOT / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
+        view_source = (UI / 'nam_view.js').read_text(encoding='utf-8')
+        automatic = (UI / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
         presentation = view_source[view_source.index('  function flushInventoryPresentation('):
                                    view_source.index('  const discoveryCount =')]
         snapshot = view_source[view_source.index('  function discoverySnapshot('):

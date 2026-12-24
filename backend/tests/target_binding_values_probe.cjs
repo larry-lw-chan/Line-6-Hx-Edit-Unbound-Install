@@ -2,7 +2,7 @@
 // setValues (a version's knobs written back after a model switch): one undo step around the writes, the writes inside
 // it with flags 0, then a refresh write of each for HX Edit's views; nothing written when one value does not fit.
 const assert = require('node:assert/strict');
-const {installTargetBinding: install, targetBindingGuards: guards} = require('../src/target_binding.js');
+const {installTargetBinding: install, targetBindingGuards: guards} = require('../../frontend/ui/target_binding.js');
 const memory = new Map(), text = new Map(), native = new Map();
 let address = 0x20000000;
 const calls = [];

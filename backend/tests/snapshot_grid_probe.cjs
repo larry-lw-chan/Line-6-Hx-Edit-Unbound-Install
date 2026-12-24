@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const source = fs.readFileSync(process.argv[2] || path.join(__dirname, '..', 'src', 'focus_view.js'), 'utf8').split(String.fromCharCode(13)).join('');
+const source = fs.readFileSync(process.argv[2] || path.join(__dirname, '..', '..', 'frontend', 'ui', 'focus_view.js'), 'utf8').split(String.fromCharCode(13)).join('');
 function inner(name) {                                   // a function of installFocusView, or null when there is none
   const start = source.indexOf('\n  function ' + name + '(');
   if (start < 0) return null;

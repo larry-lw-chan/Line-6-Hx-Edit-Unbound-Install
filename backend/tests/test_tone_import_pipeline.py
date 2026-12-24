@@ -11,6 +11,7 @@ from nam_convert import stage_tone_import, validate_import
 from test_floor_inventory import wav
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for native import replay')
@@ -46,7 +47,7 @@ class ToneImportPipelineTests(unittest.TestCase):
                 {'file': first + '\0other.wav', 'error': 'does not fit'},
             ]
             run = subprocess.run(['node', str(ROOT.parent / 'tests' / 'tone_import_pipeline_probe.cjs')],
-                                 input=json.dumps({'root': str(ROOT), 'source': str(ROOT / 'nam_import.js'),
+                                 input=json.dumps({'root': str(ROOT), 'source': str(UI / 'nam_import.js'),
                                                    'python': sys.executable, 'scenarios': scenarios}),
                                  capture_output=True, text=True, encoding='utf-8', timeout=30)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)

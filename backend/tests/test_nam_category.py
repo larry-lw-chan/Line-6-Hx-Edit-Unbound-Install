@@ -7,6 +7,7 @@ import unittest
 from nam_catalog import NAM_CATEGORY_GROUPS, NAM_CATEGORY_ICONS, NAM_SECTION_AFTER, nam_category_rows
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 
 
 class NamCategoryCatalogTests(unittest.TestCase):
@@ -26,8 +27,8 @@ class NamCategoryCatalogTests(unittest.TestCase):
         # The block-icon code finds each category's record by these exact names.
         names = ', '.join(f"'{name}'" for name, _ in NAM_CATEGORY_GROUPS)
         self.assertIn(f"const NAM_CATEGORY_NAMES = [{names}];",
-                      (ROOT / 'tone_view.js').read_text(encoding='utf-8'))
-        view = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+                      (UI / 'tone_view.js').read_text(encoding='utf-8'))
+        view = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn("header === 'Looper'", view)
         self.assertIn("add(0x114).writeU32(", view)
         for _, name in NAM_CATEGORY_GROUPS:
@@ -40,7 +41,7 @@ class NamCategoryCatalogTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which('node'), 'Node is required for the capture-row replay')
 class NamCategoryRowTests(unittest.TestCase):
     def test_captures_are_listed_under_the_group_that_matches_their_type(self):
-        view = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        view = (UI / 'tone_view.js').read_text(encoding='utf-8')
         helpers = view[view.index('  function captureGroup(gear) {'):view.index('  function appendCaptureRows(frame) {')]
         code = r'''
 const assert=require('node:assert/strict');
@@ -78,7 +79,7 @@ assert.equal(new Set(installed.map(captureRowLabel)).size,installed.length);
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
     def test_model_lock_follows_how_the_capture_was_chosen(self):
-        view = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        view = (UI / 'tone_view.js').read_text(encoding='utf-8')
         lock = view[view.index('  // --- Model lock ----'):view.index('  // --- NAM block icon ----')]
         code = r'''
 const assert=require('node:assert/strict');
@@ -132,7 +133,7 @@ assert.equal(query.state(),null);                   // modelSlot() is still bloc
 
 
     def test_the_open_capture_list_follows_the_floor_and_capture_types(self):
-        view = (ROOT / 'tone_view.js').read_text(encoding='utf-8').replace('\r\n', '\n')
+        view = (UI / 'tone_view.js').read_text(encoding='utf-8').replace('\r\n', '\n')
         rows = view[view.index('  function captureGroup(gear) {'):view.index('  function chooseCapture(')]
         refresh = view[view.index('  // --- Keeping the open capture list current'):view.index('  // --- NAM block icon ----')]
         code = r"""
@@ -247,7 +248,7 @@ class ModelLockResourceTests(unittest.TestCase):
             self.assertIn(f'id="{identity}"'.encode(), once)
         self.assertEqual(once.count(b'<visible>no</visible>'), 2)
         self.assertEqual(once.count(b'right="178"'), 2)
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         packed = {identity: int.from_bytes(identity.encode(), 'big') for identity in ids}
         self.assertIn(f"locked: {hex(packed['nlkd'])}, unlocked: {hex(packed['nulk'])}", view)
 

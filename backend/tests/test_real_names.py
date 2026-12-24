@@ -10,7 +10,8 @@ from unittest.mock import patch
 import msgpack
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 sys.path.insert(0, str(ROOT))
 import nam_catalog  # noqa: E402
 import workbench  # noqa: E402
@@ -71,14 +72,14 @@ class RealNamesTests(unittest.TestCase):
         self.assertIn('realNames', DspMeter.CHOICES)
         self.assertEqual(workbench.WorkbenchView.checked_menu('realNames'), 'realNames')
         self.assertIn('realNames=Item(tools,"","realNames");', (PLATFORM / 'NamLibrary.cs').read_text(encoding='utf-8'))
-        self.assertIn("ask('menu', 'realNames')", (ROOT / 'workbench.html').read_text(encoding='utf-8'))
+        self.assertIn("ask('menu', 'realNames')", (UI / 'workbench.html').read_text(encoding='utf-8'))
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn('nam_catalog.save_setting(nam_catalog.REAL_NAMES_KEY, on)', launcher)
         self.assertIn("elif choice == 'realNames':", launcher)
 
     def test_packaged_builds_carry_the_list(self):
         # (the Electron bundle copies backend/src whole — the bundle is for both systems)
-        self.assertTrue((ROOT / 'real_names.csv').is_file())
+        self.assertTrue((UI / 'real_names.csv').is_file())
 
 
 if __name__ == '__main__':

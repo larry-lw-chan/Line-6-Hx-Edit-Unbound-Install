@@ -20,11 +20,15 @@ import tone_preview
 import workbench
 
 SRC = Path(__file__).resolve().parents[1] / 'src'
+UI = SRC.parent.parent / 'frontend' / 'ui'
 NODE = shutil.which('node')
 
 
 def text(name):
-    return (SRC / name).read_text(encoding='utf-8')
+    path = UI / name
+    if not path.is_file():
+        path = SRC / name
+    return path.read_text(encoding='utf-8')
 
 
 def top_function(source, name):
@@ -269,7 +273,7 @@ class VersionPlaceTests(unittest.TestCase):
              {'setlist': 3, 'preset': 1, 'name': 'Other', 'slots': [11, 34]}, {'setlist': 2, 'preset': 31, 'name': 'Loaded', 'slots': [11]}]
 
     def place(self, slots, here=()):
-        layout = (SRC / 'workbench_layout.js').as_posix()
+        layout = (UI / 'workbench_layout.js').as_posix()
         return node(f'const L = require({json.dumps(layout)});'
                     f'console.log(JSON.stringify(L.workbenchVersionPlace({json.dumps(slots)}, {json.dumps(self.USAGE)}, '
                     f'{{setlist: 2, number: 31}}, {json.dumps(list(here))})));')
@@ -289,7 +293,7 @@ class VersionPlaceTests(unittest.TestCase):
     def test_the_loaded_preset_as_saved(self):
         # live 2026-11-30 18:11: 032 saved with the original in 127, Light put on its block unsaved (slot 29): its record
         # (nam_view) holds both, so 127 is not "no presets" and offers no Remove from Floor
-        layout = (SRC / 'workbench_layout.js').as_posix()
+        layout = (UI / 'workbench_layout.js').as_posix()
         usage = [{'setlist': 3, 'preset': 32, 'name': 'New Preset', 'slots': [29, 127]}]
         found = node(f'const L = require({json.dumps(layout)});'
                      f'const u = {json.dumps(usage)}, loaded = {{setlist: 3, number: 32}};'
@@ -326,7 +330,7 @@ class UnusedVersionsTests(unittest.TestCase):
     """The Floor slots view's leftovers and its one Clear unused versions."""
 
     def test_which_slots_are_leftovers(self):
-        layout = (SRC / 'workbench_layout.js').as_posix()
+        layout = (UI / 'workbench_layout.js').as_posix()
         rows = [{'slot': 3, 'version': 'light16', 'here': False, 'users': []},
                 {'slot': 4, 'version': 'light14', 'here': True, 'users': []},
                 {'slot': 5, 'version': 'pedal', 'here': False, 'users': [{'setlist': 0, 'preset': 1}]},

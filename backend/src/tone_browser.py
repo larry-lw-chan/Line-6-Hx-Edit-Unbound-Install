@@ -13,11 +13,12 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 from zipfile import ZipFile
 
+import ui_assets
 from tone3000 import ToneError
 
 
 ROOT = Path(__file__).resolve().parent
-PLATFORM = ROOT.parent / 'platform'          # (the native helpers: platform/windows, platform/macos)
+PLATFORM = ui_assets.PLATFORM                 # the native helpers: frontend/platform/{windows,macos}
 SDK_VERSION = '1.0.4314.35'
 SDK_ASSETS = (
     'lib/net462/Microsoft.Web.WebView2.Core.dll',

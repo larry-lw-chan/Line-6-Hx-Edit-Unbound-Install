@@ -21,6 +21,7 @@ from pathlib import Path
 import re
 
 import capture_icons
+import ui_assets
 
 FORMAT = 1
 HERE = Path(__file__).resolve().parent
@@ -28,8 +29,8 @@ NAM_PRESET_IDS = [380]             # the NAM A2 Lite block's preset id on the Fl
 PICTURE_SIZE, ICON_SIZE = 256, 36
 ICON_MAX = 44                      # the chain icon is drawn inside the 48 x 48 block frame
 FILE_NAME = 'floor-store.json'
-MODELS_DIR = HERE / 'helix_model_icons' / 'hxedit'
-SCENES_DIR = HERE / 'focus_backgrounds' / 'backgrounds'
+MODELS_DIR = ui_assets.UI / 'helix_model_icons' / 'hxedit'
+SCENES_DIR = ui_assets.UI / 'focus_backgrounds' / 'backgrounds'
 
 
 # The Floor tool's default assignment (hx-unbound-floor helix-floor/floor/auto/assign_default.json, main 8cff2f3): what
@@ -44,14 +45,14 @@ CATEGORY_LABELS = {'amp': 'Amp', 'preamp': 'Preamp', 'distortion': 'Distortion',
                    'delay': 'Delay', 'reverb': 'Reverb', 'filter': 'Filter', 'pitchsynth': 'Pitch/Synth', 'wah': 'Wah',
                    'volumepan': 'Volume/Pan', 'input': 'Input', 'output': 'Output', 'sendreturn': 'Send/Return',
                    'split': 'Split', 'merge': 'Merge', 'looper': 'Looper'}
-MANIFEST = HERE / 'focus_backgrounds' / 'focus_backgrounds.json'
+MANIFEST = ui_assets.UI / 'focus_backgrounds' / 'focus_backgrounds.json'
 
 
 def scenes(folder=None):
     """[{id, name, group, thumb}]: the backgrounds this editor has (manifest order), each with a small preview
     (focus_backgrounds/thumbs, a data: URI) when there is one. Empty when the editor has no backgrounds."""
     import base64
-    folder = Path(folder) if folder else HERE / 'focus_backgrounds'
+    folder = Path(folder) if folder else ui_assets.UI / 'focus_backgrounds'
     try:
         styles = json.loads((folder / 'focus_backgrounds.json').read_text(encoding='utf-8')).get('styles') or []
     except (OSError, ValueError):
@@ -106,7 +107,7 @@ def category_gear(folder=None):
     """{category or 'default': data: URI}: the one piece of gear the page shows over each kind of block's background
     (focus_backgrounds/category_gear, make_page_pictures.py), so picking a background changes only the background."""
     import base64
-    folder = Path(folder) if folder else HERE / 'focus_backgrounds' / 'category_gear'
+    folder = Path(folder) if folder else ui_assets.UI / 'focus_backgrounds' / 'category_gear'
     out = {}
     for key in ('default', *CATEGORY_LABELS):
         path = folder / f'{key}.png'

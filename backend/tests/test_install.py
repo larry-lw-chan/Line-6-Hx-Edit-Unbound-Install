@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 import tone_browser  # noqa: E402
 import tone_preview  # noqa: E402
 import workbench  # noqa: E402
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 
 POWERSHELL = shutil.which('powershell')
 

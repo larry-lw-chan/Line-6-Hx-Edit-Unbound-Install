@@ -28,9 +28,11 @@ import msgpack
 
 import capture_icons
 import floor_store
+import ui_assets
 
 ROOT = Path(__file__).resolve().parent
-PLATFORM = ROOT.parent / 'platform'          # (the native helpers: platform/windows, platform/macos)
+UI = ui_assets.UI                              # the page's HTML and pictures (frontend/ui, or ui/ in the bundle)
+PLATFORM = ui_assets.PLATFORM                 # the native helpers: frontend/platform/{windows,macos}
 PAGE = 'focus_view.html'
 # The page and its pictures are local folders served under these names (WebView2 virtual hosts).
 HOSTS = {'app': 'app.focus.example', 'models': 'models.focus.example', 'full': 'full.focus.example',
@@ -138,11 +140,11 @@ def _folder(value):
 # Larger pictures found without any setting, when they are there: the art pack (release gear-art-*, three zips unzipped
 # into the clone's art/ folder, which git ignores) and the checkout's own full-size folders. Named folders come first.
 PACK = ROOT.parent / 'art'
-LOCAL_ART = {'full': (ROOT / 'helix_model_icons' / 'full', PACK / 'helix-gear-art' / 'full'),
+LOCAL_ART = {'full': (UI / 'helix_model_icons' / 'full', PACK / 'helix-gear-art' / 'full'),
              # (and the capture pictures Art packs downloads: floor_send.CAPTURE_DIR)
              'capturesfull': (PACK / 'nam-gear-art' / 'full',
                               Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'art' / 'nam-gear-art' / 'full'),
-             'plates': (ROOT / 'focus_backgrounds' / 'plates', PACK / 'focus-backgrounds' / 'sources')}
+             'plates': (UI / 'focus_backgrounds' / 'plates', PACK / 'focus-backgrounds' / 'sources')}
 
 
 def art_folders(resources, settings=None):
@@ -164,7 +166,7 @@ def art_folders(resources, settings=None):
     gear_art = look.get('gearArt') if full_captures(look.get('gearArt')) else None
     # Focus is a separate, sandboxed WebView. Use the installed 3D pack for its model URLs rather than the per-launch
     # HX Edit copy under build/: that copy can have a higher integrity level when HX Edit is run elevated.
-    stable_models = ROOT / 'helix_model_icons' / 'hxedit'
+    stable_models = UI / 'helix_model_icons' / 'hxedit'
     gear = Path(resources) / 'icons_models_3d'
     prepared = Path(resources)
     try:
@@ -173,8 +175,8 @@ def art_folders(resources, settings=None):
         in_build = False
     model_folder = stable_models if in_build and stable_models.is_dir() else \
         gear if gear.is_dir() else prepared / 'icons_models'
-    folders = {'app': ROOT, 'models': model_folder, 'captures': ROOT / 'nam_capture_icons',
-               'scenes': ROOT / 'focus_backgrounds' / 'backgrounds'}
+    folders = {'app': UI, 'models': model_folder, 'captures': UI / 'nam_capture_icons',
+               'scenes': UI / 'focus_backgrounds' / 'backgrounds'}
     for name, choices in (('full', (art.get('models'),)),
                           ('capturesfull', (art.get('captures'), gear_art)),
                           ('plates', (art.get('scenes'),))):
@@ -196,7 +198,7 @@ def _url(host, name):
 def scenes(folders):
     """{scene: {name, pictures: [urls, best first], w, h, focus, zoom, gain}}: where the gear stands in each."""
     try:
-        styles = json.loads((ROOT / 'focus_backgrounds' / 'styles.json').read_text(encoding='utf-8'))
+        styles = json.loads((UI / 'focus_backgrounds' / 'styles.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         styles = {}
     result = {}
@@ -463,7 +465,7 @@ def catalog(resources, settings=None):
     folders = art_folders(resources, settings)
     from nam_catalog import real_gear_picture
     try:
-        renders = json.loads((ROOT / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8')).get('icons') or {}
+        renders = json.loads((UI / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8')).get('icons') or {}
     except (OSError, ValueError):
         renders = {}
     assigned = assignment(settings)

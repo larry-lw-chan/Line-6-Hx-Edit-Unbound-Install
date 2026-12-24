@@ -17,8 +17,11 @@ import msgpack
 
 from nam_inventory import HX_NAM_DEVICES
 
+import ui_assets
+
 
 ROOT = Path(__file__).resolve().parent
+UI = ui_assets.UI                              # the pictures and display names (frontend/ui, or ui/ in the bundle)
 EXE_HASH = 'f7faac4996164f9039c9ae3ca8d85cd135c5bceae8a511c8921a1244046cab66'
 NAM_SYMBOL = 'HD2_AmpNAMLite'
 NAM_ID = 380
@@ -51,7 +54,7 @@ def nul(value):
 
 # The "Real gear names" choice (HX Unbound menu, settings.json "realNames"; off unless turned on): the names the HX
 # Unbound Floor firmware can show on the unit (hx-unbound-floor helix-floor/names/real_names.csv).
-REAL_NAMES = ROOT / 'real_names.csv'
+REAL_NAMES = UI / 'real_names.csv'
 REAL_NAMES_KEY = 'realNames'
 
 
@@ -293,8 +296,8 @@ NAM_CATEGORY_COLOR = '0xB070E0'
 # and Bass. Ids: stock Amp's Guitar 1 and Bass 2; All is 99 (no stock subcategory uses it).
 PICKER_SIDES = (('All', 99), ('Guitar', 1), ('Bass', 2))
 SIDED_STOCK_CATEGORIES = ('Amp', 'Preamp')   # get an All side over their own subcategories
-NAM_CATEGORY_ICONS = ROOT / 'nam_category_icons'
-CAPTURE_ICONS = ROOT / 'nam_capture_icons'  # capture_icons.py
+NAM_CATEGORY_ICONS = UI / 'nam_category_icons'
+CAPTURE_ICONS = UI / 'nam_capture_icons'  # capture_icons.py
 # The row after which the NAM categories start. tone_view.js asks HX Edit to draw its own
 # one-pixel separator along the bottom of this row (list item flag bit 1), so the divider costs
 # no row of its own and cannot be hovered or chosen.
@@ -394,7 +397,7 @@ def add_capture_pictures(resources):
     # Pictures uploaded in the library window are added when the editor starts (Library.publish_pictures).
 
 
-MODEL_ART = ROOT / 'helix_model_icons' / 'hxedit'   # helix_model_icons/README.md
+MODEL_ART = UI / 'helix_model_icons' / 'hxedit'   # helix_model_icons/README.md
 
 
 MODEL_STOCK, MODEL_GEAR = 'icons_models_stock', 'icons_models_3d'
@@ -404,7 +407,7 @@ MODEL_REAL_GEAR = 'icons_models_realgear'      # in the prepared copy only: the 
 def model_renders():
     """HX Edit's picture file -> its render id (helix_model_icons/icons.json)."""
     try:
-        icons = json.loads((ROOT / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8')).get('icons') or {}
+        icons = json.loads((UI / 'helix_model_icons' / 'icons.json').read_text(encoding='utf-8')).get('icons') or {}
     except (OSError, ValueError):
         return {}
     return {name: entry['render'] for name, entry in icons.items()
@@ -495,18 +498,18 @@ def choose_model_art(resources, gear):
     return copied
 
 
-CHAIN_MODELS = ROOT / 'helix_model_icons' / 'chain'      # make_chain_pictures.py
+CHAIN_MODELS = UI / 'helix_model_icons' / 'chain'      # make_chain_pictures.py
 CHAIN_CAPTURES = CAPTURE_ICONS / 'chain'
 # The same with a grey ring, for bypassed blocks: (folder of the coloured ones, of the grey ones, file prefixes).
-CHAIN_SETS = ((CHAIN_MODELS, ROOT / 'helix_model_icons' / 'chain_off', ''),
+CHAIN_SETS = ((CHAIN_MODELS, UI / 'helix_model_icons' / 'chain_off', ''),
               (CHAIN_CAPTURES, CAPTURE_ICONS / 'chain_off', 'NAMCAP_'))
 # The large ones ("Large pictures in the signal chain"), copied as CHAINL_ / CHAINL_OFF_.
-CHAIN_LARGE_SETS = ((ROOT / 'helix_model_icons' / 'chain_large', ROOT / 'helix_model_icons' / 'chain_large_off', ''),
+CHAIN_LARGE_SETS = ((UI / 'helix_model_icons' / 'chain_large', UI / 'helix_model_icons' / 'chain_large_off', ''),
                     (CAPTURE_ICONS / 'chain_large', CAPTURE_ICONS / 'chain_large_off', 'NAMCAP_'))
 
 
 # The large ones without the glow ("Glow behind them" turned off), copied as CHAINP_.
-CHAIN_PLAIN_SETS = ((ROOT / 'helix_model_icons' / 'chain_large_plain', ''), (CAPTURE_ICONS / 'chain_large_plain', 'NAMCAP_'))
+CHAIN_PLAIN_SETS = ((UI / 'helix_model_icons' / 'chain_large_plain', ''), (CAPTURE_ICONS / 'chain_large_plain', 'NAMCAP_'))
 
 
 def patch_chain_art(resources):

@@ -11,6 +11,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 
 SEQUENCE = r'''
 const assert=require('node:assert/strict');let now=0;const plans=[],exports=[],states=[];
@@ -44,7 +45,7 @@ for(let i=0;i<8;i++)tick(250);                                      // (2 s: the
 class LibraryCheckWhileOpenTests(unittest.TestCase):
 
     def node(self, code):
-        source = (ROOT / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
+        source = (UI / 'automatic_slot_discovery.js').read_text(encoding='utf-8')
         run = subprocess.run(['node'], input=source + '\n' + code, capture_output=True, text=True, encoding='utf-8', timeout=15)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
@@ -66,10 +67,10 @@ assert.equal(plans.at(-1).slot,29);assert.deepEqual(exports,[9,29]);assert.equal
 ''')
 
     def test_the_wrapper_and_the_rule_are_in_the_scripts(self):
-        state = (ROOT / 'library_slot_state.js').read_text(encoding='utf-8')
+        state = (UI / 'library_slot_state.js').read_text(encoding='utf-8')
         self.assertIn('automatic.invalidate(slots);', state)
         self.assertIn('if(Array.isArray(slots))namView.resumeLibraryCheck?.();', state)
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         self.assertIn('resumeLibraryCheck() {', view)
         self.assertIn('const resumed = libraryBrowsing && !workflowBusy ? discoveryControls?.resumeRequestedVerification({allowWhileBrowsing:true}) === true : false;', view)
         self.assertIn('const resumed = libraryBrowsing ? discoveryControls?.resumeRequestedVerification({allowWhileBrowsing:true}) === true : false;', view)

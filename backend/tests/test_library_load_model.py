@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / 'src'
+UI = SRC.parent.parent / 'frontend' / 'ui'
 
 
 def run_node(script):
@@ -18,9 +19,9 @@ def run_node(script):
 
 class PresetTreeShape(unittest.TestCase):
     def setUp(self):
-        view = (SRC / 'nam_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
         self.line = re.search(r'^\s*presetTree: (.+),\s*$', view, re.M).group(1)
-        tone = (SRC / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.bound = tone[tone.index('  function boundModel()'):tone.index('  function pickModel(')]
 
     def test_presetTree_returns_the_tree_and_boundModel_reads_the_model(self):

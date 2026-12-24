@@ -38,9 +38,9 @@
 
 | Folder | What it is | Main Contents |
 |---|---|---|
-| [`frontend/`](frontend/) | **The Electron app** (macOS and Windows) | `src/` (main process, preload, the page's host, menus, library, live session, TONE3000 key window), its node tests, `scripts/bundle-backend.py` and the macOS / Windows packagers. |
+| [`frontend/`](frontend/) | **The Electron app** (macOS and Windows) | `src/` (main process, preload, the page's host, menus, library, live session, TONE3000 key window), `ui/` (the pages, JS and pictures), `platform/` (the native C#/ObjC helpers and Frida scripts), its node tests, `scripts/bundle-backend.py` and the macOS / Windows packagers. |
 | [`frontend/images/`](frontend/images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`36` screenshots + app icon). |
-| [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules, `workbench.html`, `focus_view.html` with their JS and pictures), `platform/windows/` (the C# helpers, `NamLibrary.exe`, `prepare-hx-edit.ps1`), `platform/macos/` (the ObjC sources, the Frida scripts injected into HX Edit), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. |
+| [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules only), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. The GUI pages and native helpers live in [`frontend/ui/`](frontend/ui/) and [`frontend/platform/`](frontend/platform/). |
 | [`docs/`](docs/) | **Documentation** | The EN &amp; FR manuals (`guide/`, PDF + HTML), `CHANGES.md`, the design notes (`FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`), the platform guides (`README-WINDOWS.md`, `README-MACOS.md`) and the screenshots. |
 | `lib/` | **Companion tools (dependencies)** | `helix-lt-nam/` (the NAM converter) and `hx-unbound-floor/` (the Floor tools), shared by both systems. |
 

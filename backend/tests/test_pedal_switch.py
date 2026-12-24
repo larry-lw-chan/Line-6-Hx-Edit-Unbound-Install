@@ -12,6 +12,7 @@ from nam_library import Library
 from tests_support_browser import Browser, make_preview
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 
 
 def ir_wav(words):
@@ -141,8 +142,8 @@ class UseVersionTests(unittest.TestCase):
 
 class NativeSideTests(unittest.TestCase):
     def test_versions_are_kept_apart_in_the_native_code(self):
-        view = (ROOT / 'nam_view.js').read_text(encoding='utf-8')
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        view = (UI / 'nam_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn("(payloadMetadata[contentId].version || undefined) !== (version || undefined)", view)
         self.assertRegex(view, r"capture\.version\) continue;")                      # not under NAM A2 Lite rows
         self.assertIn("HD2_AmpNAMPedal: 'NAM Pedal'", tone)

@@ -337,9 +337,13 @@ class UseLightVersionTests(unittest.TestCase):
 
 class PageAndNativeTests(unittest.TestCase):
     source = Path(__file__).resolve().parents[1] / 'src'
+    ui = Path(__file__).resolve().parents[2] / 'frontend' / 'ui'
 
     def text(self, name):
-        return (self.source / name).read_text(encoding='utf-8')
+        path = self.ui / name
+        if not path.is_file():
+            path = self.source / name
+        return path.read_text(encoding='utf-8')
 
     def test_the_native_side_switches_to_the_lite16_block(self):
         tone = self.text('tone_view.js')

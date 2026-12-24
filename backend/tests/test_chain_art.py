@@ -7,7 +7,8 @@ from pathlib import Path
 import nam_catalog
 from dsp_meter import DspMeter
 from nam_catalog import CHAIN_CAPTURES, CHAIN_MODELS, MODEL_ART, ROOT, chain_art_files, patch_chain_art
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
+UI = nam_catalog.UI
 
 
 def png_size(path):
@@ -61,7 +62,7 @@ class ChainOptionTests(unittest.TestCase):
         self.assertIn('chainLarge', DspMeter.CHOICES)
         self.assertIn('chainNames', DspMeter.CHOICES)
         self.assertIn('chainGlow', DspMeter.CHOICES)
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         # "Glow behind them" off: the large picture without the glow, where this copy has it; never for a bypassed block
         self.assertIn("return !chainGlow && !name.startsWith('OFF_') && chainFiles.has('CHAINP_' + name) ? 'CHAINP_' + name : 'CHAINL_' + name;", tone)
         self.assertIn("else if (name === 'chainGlow') chainGlow = on === true;", tone)
@@ -82,7 +83,7 @@ class ChainOptionTests(unittest.TestCase):
         self.assertIn("choose_model_art(exe.parent / 'res', load_settings().get('chainModelArt') is True)", prepare)
         import make_chain_pictures
         self.assertEqual(make_chain_pictures.GLOW_GAIN, 0.8)                         # a fifth softer than the first one
-        tone = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
+        tone = (UI / 'tone_view.js').read_text(encoding='utf-8')
         for marker in ("onEnter() { if (chainArt || chainColours.size || chainSized.size) chainLook(this.context.ecx); else rememberChainItem(this.context.ecx); }",
                        "function chainSet(file)", 'buttonSites.some(site => site.equals(this.site))',
                        'let chainArt = profile.chainArt === true;', "`CHAIN_NAMCAP_${capture.icon}.png`", "'CHAIN_' + picture",
@@ -90,7 +91,7 @@ class ChainOptionTests(unittest.TestCase):
                        'chainSized.set(key, widgetSize(icon));', 'resizePicture(icon, own.w, own.h);', "object.add(0x1c).readU8() !== 0",
                        "file.replace(/^CHAIN_/, 'CHAIN_OFF_')", 'const LABEL_OFF = 0.55;'):
             self.assertIn(marker, tone)
-        self.assertIn("recv('chainArt'", (ROOT / 'nam_sidebar.js').read_text(encoding='utf-8'))
+        self.assertIn("recv('chainArt'", (UI / 'nam_sidebar.js').read_text(encoding='utf-8'))
         helper = (PLATFORM / 'NamLibrary.cs').read_text(encoding='utf-8')
         # the options menu: what depends on another option sits under it and is dimmed while that one is off
         # (R6: one menu; the switch itself is Chain pictures' pair, its three options sit under 3D gear)
@@ -98,7 +99,7 @@ class ChainOptionTests(unittest.TestCase):
                       'chainNames.Text=Tick(2,names,"Block names under them"); chainNames.Enabled=art&&large;', 'irDots.Text=Tick(0,dots,"Mark NAM slots");',
                       'chainGlow.Text=Tick(2,glow,"Glow behind them"); chainGlow.Enabled=art&&large;'):
             self.assertIn(piece, helper)
-        self.assertIn("recv('chainOption'", (ROOT / 'nam_sidebar.js').read_text(encoding='utf-8'))
+        self.assertIn("recv('chainOption'", (UI / 'nam_sidebar.js').read_text(encoding='utf-8'))
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("load_settings().get('chainModelArt') is True", launcher)   # (Reveal B12: off unless chosen)
         self.assertIn("save_setting('chainModelArt', on)", launcher)

@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from tone_browser import ROOT
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 
 
 def test_actual_webview_escape_script_only_handles_plain_initial_escape(tmp_path):

@@ -12,22 +12,23 @@ here: the in-memory demo and the test suite run without any hardware.
 
 | Path | What it is |
 |---|---|
-| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `test/` (node tests), `scripts/` (`bundle-backend.py`, `build-macos.sh`, `build-windows.py`), and `images/` (the screenshots the root `README.md` shows). |
-| `backend/src/` | the Python backend: every `.py`/`.pyw` module and the pages they serve (`workbench.html`, `focus_view.html`, their JS, `library_card.html`, `tone_card.html`, `tone_side.html`) plus the pictures they read (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`, `real_names.csv`). |
-| `backend/platform/windows/` | the Windows native pieces only: the C# sources (`NamLibrary.cs`, `focus_view.cs`, `tone_browser.cs`, the two launchers), the committed `NamLibrary.exe` + its `.sha256`, and `prepare-hx-edit.ps1`. |
-| `backend/platform/macos/` | the macOS native pieces only: the TONE3000 pane's ObjC source (`tone_browser_macos.m`) and the Frida scripts injected into HX Edit (`nam_macos.js`, `tone_macos.js`). |
+| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `ui/` (the pages, JS and pictures), `platform/` (the native GUI helpers), `test/` (node tests), `scripts/` (`bundle-backend.py`, `build-macos.sh`, `build-windows.py`), and `images/` (the screenshots the root `README.md` shows). |
+| `frontend/ui/` | every GUI file: `workbench.html`, `focus_view.html`, `library_card.html`, `tone_card.html`, `tone_side.html`, their JS, the pictures they show (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`) and `real_names.csv`. The Python backend reads/serves them through `backend/src/ui_assets.py` (a checkout's `frontend/ui`; `ui/` beside `src/` in the bundle). |
+| `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py`, `floor_*.py`, `nam_*.py`, …). |
+| `frontend/platform/windows/` | the Windows native pieces only: the C# sources (`NamLibrary.cs`, `focus_view.cs`, `tone_browser.cs`, the two launchers), the committed `NamLibrary.exe` + its `.sha256`, and `prepare-hx-edit.ps1`. |
+| `frontend/platform/macos/` | the macOS native pieces only: the TONE3000 pane's ObjC source (`tone_browser_macos.m`) and the Frida scripts injected into HX Edit (`nam_macos.js`, `tone_macos.js`). |
 | `backend/tests/` | the one pytest suite (~1150 tests, pinned by the root `pyproject.toml`'s `[tool.pytest.ini_options]`) + node probes (`*_probe.cjs`), so Node must be on PATH. `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`frida`, `msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`) and the NAM training tools. |
 | `docs/` | the player docs: `README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (EN/FR manuals, PDF + HTML) and `screenshots/`. |
 | `lib/` | the companion checkouts both systems share: `helix-lt-nam/` (the NAM converter, `nam2ir.py` …) and `hx-unbound-floor/` (the Floor tools). `lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
 
-**`src/`, `platform/` and `lib/` sit beside each other.** That is the rule everything relies on: in a checkout the
-backend root is `backend/` (its `lib/` is the repository's `lib/`, one level up); in the Electron bundle it is
-`Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `platform/macos/` or
-`platform/windows/`, `lib/`). So `ROOT.parent / 'platform' / 'windows'` (where `ROOT = Path(__file__).resolve().parent`
-inside `src/`) finds the native pieces, and the converter/Floor tools are looked up as `lib/<name>` in the backend root
-or its parent (`next((base / 'lib' / 'helix-lt-nam' … for base in (ROOT.parent, ROOT.parent.parent)))`) — keep that
-shape when you package.
+**In the bundle `src/`, `ui/`, `platform/` and `lib/` sit beside each other.** The Electron bundle carries the
+backend at `Contents/Resources/backend` on macOS and `resources\backend` on Windows (`src/`, `ui/`, `platform/macos/`
+or `platform/windows/`, `lib/`). In a checkout the Python is in `backend/src`, the GUI pages in `frontend/ui` and the
+native helpers in `frontend/platform`; `ui_assets.UI` / `ui_assets.PLATFORM` resolve both layouts, so read the pages
+and native pieces through those names (not `ROOT.parent`). The converter/Floor tools are looked up as `lib/<name>` in
+the backend root or its parent (`next((base / 'lib' / 'helix-lt-nam' … for base in (ROOT.parent, ROOT.parent.parent)))`)
+— keep that shape when you package.
 
 ## How the app fits together
 
@@ -35,6 +36,9 @@ shape when you package.
   The page posts `{name, value}` asks (`select`, `set`, `model`, `add`, `capture`, `snapshot`, `preset`, `undo`,
   `redo`, `menu`, `exit`, …) and receives `{type, …}` messages (`catalog`, `state`, `dsp`, `notice`, …).
   Shared page code: `workbench_layout.js`, `pane_controls.js`, `target_binding.js`, `focus_view.js`, `floor_packs.js`.
+- The pages, their JS and the pictures they show live in `frontend/ui/` (not in `backend/src`): Python finds the
+  folder through `ui_assets.UI` (`frontend/ui` in a checkout, `ui/` beside `src/` in the Electron bundle). A new GUI
+  asset goes there, and `bundle-backend.py` copies the whole `frontend/ui` folder.
 - `target_binding.js` holds the writes to the edit buffer (parameters, `setModel`, `setStereo` for `@stereo`): a new
   block edit goes through it rather than posting a raw ask.
 - `workbench.py` / `focus_view.py` are the Python side that reads HX Edit's catalog and talks to the Floor;
@@ -102,9 +106,10 @@ files use NUL-terminated keys: `focus_view._clean()` strips the trailing `\0`, `
 - **Tests never touch the player's data.** `backend/tests/conftest.py` points `LOCALAPPDATA` at a temp dir and clears
   `HX_EDIT_NAM_*` before importing the app modules (they compute their paths at import time). Keep new tests inside
   that isolation; nothing may read or write the real `~/Library/Application Support/HX Edit NAM` or `%LOCALAPPDATA%`.
-- **Assets stay next to the Python that reads them.** `ROOT`-relative folders inside `backend/src` are looked up with
-  `Path(__file__)`, so moving a module out of `src/` means fixing its asset lookups too. Native sources live in
-  `platform/`; everything else stays in `src/`.
+- **GUI assets live in `frontend/ui/`; Python assets live next to the Python that reads them.** Python finds the pages
+  and their pictures through `backend/src/ui_assets.py` (`ui_assets.UI`: `frontend/ui` in a checkout, `ui/` beside
+  `src/` in the bundle). `ROOT`-relative folders inside `backend/src` are still looked up with `Path(__file__)`, so
+  moving a Python module out of `src/` means fixing its asset lookups too. Native sources live in `platform/`.
 - **No firmware, installers, keys or art in commits.** `*.dmg`, `*.pkg`, `*Setup*.zip`, `HX-Edit-Unbound-Setup*.exe`,
   `**/art/`, `**/settings.json`, `**/tone3000-publishable-key`, `frontend/node_modules/`, `frontend/vendor/` are
   gitignored (see `.gitignore`); big installers go to GitHub Releases.
@@ -116,9 +121,9 @@ files use NUL-terminated keys: `focus_view._clean()` strips the trailing `\0`, `
 
 ## Finishing a change
 
-1. Put platform-neutral code in `backend/src` (one copy, no per-system duplicates); native sources and binaries in
-   `backend/platform/<system>`; UI code in `frontend/src`. Refresh the doc that names the behaviour (`README.md`,
-   `frontend/README.md`, `docs/*.md`).
+1. Put platform-neutral Python in `backend/src` (one copy, no per-system duplicates); native sources and binaries in
+   `frontend/platform/<system>`; Electron code in `frontend/src`; pages, their JS and pictures in `frontend/ui`.
+   Refresh the doc that names the behaviour (`README.md`, `frontend/README.md`, `docs/*.md`).
 2. Update the guard tests your edit broke, and add a test where the change is a behaviour (the demo/Electron tests
    are the cheap place to assert wiring; `backend/tests` is where the page and Floor contracts are pinned).
 3. Run: `pytest` (expecting only the 10 baseline failures), `node --check` on the JS you touched, and

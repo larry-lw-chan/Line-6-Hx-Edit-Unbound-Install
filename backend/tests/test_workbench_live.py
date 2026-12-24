@@ -51,7 +51,7 @@ class LivePageTests(unittest.TestCase):
     """The page a live session serves: the real words (nothing is demoed) and the banner naming the unit."""
 
     def test_the_live_page_has_the_live_banner_and_the_pages_own_words(self):
-        source = workbench_demo.ROOT.joinpath("workbench.html").read_text(encoding="utf-8")
+        source = workbench_demo.UI.joinpath("workbench.html").read_text(encoding="utf-8")
         page_text = workbench_demo.live_page(source)
         self.assertTrue("live-banner" in page_text, "no live banner")
         self.assertTrue("/api/live" in page_text, "the banner does not ask for the unit's status")
@@ -64,7 +64,7 @@ class LivePageTests(unittest.TestCase):
         self.assertTrue("const OLD_PAGES = new Set(['tone']);" in page_text, "the TONE3000 pane was switched off")
 
     def test_the_app_s_live_page_leaves_the_host_to_the_preload(self):
-        source = workbench_demo.ROOT.joinpath("workbench.html").read_text(encoding="utf-8")
+        source = workbench_demo.UI.joinpath("workbench.html").read_text(encoding="utf-8")
         page_text = workbench_demo.live_page(source, embedded=True)
         self.assertTrue("live-banner" in page_text, "no live banner")
         self.assertTrue("banner.className = 'demo-banner'" not in page_text, "the browser banner is in the app's page")
@@ -72,7 +72,7 @@ class LivePageTests(unittest.TestCase):
         self.assertTrue("window.chrome.webview = webview" not in page_text, "the app's preload is not the host")
 
     def test_the_browser_s_live_page_has_its_own_host(self):
-        source = workbench_demo.ROOT.joinpath("workbench.html").read_text(encoding="utf-8")
+        source = workbench_demo.UI.joinpath("workbench.html").read_text(encoding="utf-8")
         page_text = workbench_demo.live_page(source, embedded=False)
         self.assertTrue("live-banner" in page_text, "no live banner")
         self.assertTrue("window.chrome.webview = webview" in page_text, "a browser page has no host of its own")

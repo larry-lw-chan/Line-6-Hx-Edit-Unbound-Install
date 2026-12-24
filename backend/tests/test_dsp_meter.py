@@ -7,7 +7,8 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 sys.path.insert(0, str(ROOT))
 
 from dsp_meter import DspMeter  # noqa: E402
@@ -16,7 +17,7 @@ NODE = shutil.which('node')
 
 
 def run_js(files, expression):
-    source = '\n'.join((ROOT / name).read_text(encoding='utf-8') for name in files)
+    source = '\n'.join((UI / name).read_text(encoding='utf-8') for name in files)
     script = source + f'\nprocess.stdout.write(JSON.stringify({expression}));'
     result = subprocess.run([NODE, '-e', script], capture_output=True, text=True, timeout=30)
     if result.returncode:
@@ -49,7 +50,7 @@ class DspMeterScriptTests(unittest.TestCase):
         squeezed = run_js(['nav_banner.js'], 'dspMeterLayout({left: 100, top: 9, width: 196}, {h: 24}, {right: 560})')
         self.assertEqual(squeezed, {'left': 310, 'top': 9, 'width': 238, 'height': 24})   # never over the button
         self.assertIsNone(layout[3])           # no banner, no meter
-        banner = (ROOT / 'nav_banner.js').read_text(encoding='utf-8')
+        banner = (UI / 'nav_banner.js').read_text(encoding='utf-8')
         self.assertIn('minLeft: view.x + layout.left + layout.width + 14', banner)   # past the button's computed place
         self.assertNotIn('bounds(shownButton)', banner)   # not its live bounds (wider at startup, stale before a move)
         self.assertIn('event === 0x202 || event === layoutWake', banner)   # a posted wake asks for a fresh layout
@@ -60,7 +61,7 @@ class DspMeterScriptTests(unittest.TestCase):
         self.assertIn('CompactMax = 150, CompactMin = 124', helper)   # coloured text when bars do not fit
 
     def test_reads_only_through_guarded_native_code(self):
-        source = (ROOT / 'dsp_meter.js').read_text(encoding='utf-8')
+        source = (UI / 'dsp_meter.js').read_text(encoding='utf-8')
         self.assertIn("'495f90': '558bec515356578bf9c745fc00000000'", source)
         self.assertIn("'4972b0': '558bec6aff68'", source)
         self.assertIn("candidate.readPointer().equals(deviceVtable)) device = candidate;", source)   # notes, never changes
@@ -189,7 +190,7 @@ class DspMeterHostTests(unittest.TestCase):
             meter.close()
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
         self.assertIn("meter = DspMeter(trace=trace, on_choice=unbound_choice, icons=exe.parent / 'res' / 'icons_models')", launcher)
-        self.assertIn("value.action === 'level'", (ROOT / 'nam_sidebar.js').read_text(encoding='utf-8'))
+        self.assertIn("value.action === 'level'", (UI / 'nam_sidebar.js').read_text(encoding='utf-8'))
 
     def test_launcher_and_build_include_the_meter(self):
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')

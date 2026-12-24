@@ -26,8 +26,10 @@ function bundledBackend(root = repoRoot()) {
 }
 
 /**
- * The folder that holds the Python backend: `src/` (the app's own modules and its pages) and `platform/` (the native
- * helpers), with art/ beside it for the optional picture pack; the companion checkouts (helix-lt-nam, hx-unbound-floor)
+ * The folder that holds the Python backend: `src/` (the app's Python modules). In the bundle `ui/` (the pages, their
+ * JS and pictures) and `platform/` (the native helpers) sit beside it; in a checkout they are `frontend/ui` and
+ * `frontend/platform` and `backend/src/ui_assets.py` resolves either layout. art/ sits beside it for the optional
+ * picture pack; the companion checkouts (helix-lt-nam, hx-unbound-floor)
  * live in the repository's lib/ folder. In a checkout that is backend/ — the sources themselves, never the copy inside
  * frontend/vendor/backend (its runtime is used when bundled, but its src/ is a build-time copy and would go stale as
  * soon as the sources change); to run the bundled layout on purpose (the live HX Edit NAM pieces live there), point

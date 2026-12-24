@@ -14,6 +14,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -211,7 +212,7 @@ class DeclaredScriptTests(unittest.TestCase):
         self.assertIsNotNone(room(67.6, NAM + '#' + DELUXE, 'HD2_Big'))
 
     def page_costs(self, loads, expression):
-        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         at = page.index('const costOf = (key, stereo) => {')
         piece = page[at:page.index('\n// The cost key of a capture', at)]
         return run_js_source(
@@ -226,13 +227,13 @@ class DeclaredScriptTests(unittest.TestCase):
         self.assertEqual(self.page_costs({NAM: 36, PEDAL: 7.5, KINKY: 5.0}, expression), [36, 36, 36, 7.5, 5.1, 36, True, False, 48])
 
     def test_the_page_says_a_nam_blocks_figure_is_the_same_for_every_capture(self):
-        page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
+        page = (UI / 'workbench.html').read_text(encoding='utf-8')
         self.assertIn("const cost = nam ? costOf(costKey(block)) : Number(costs[costKey(block)]);", page)       # the capture panel
         self.assertIn("(nam ? ' (the same for every capture)' : ' (measured)')", page)
         self.assertIn("const cost = costOf(costKey(block), stereoBlock(block)), view = dsp && dsp[block.dsp]", page)   # Classic+'s capture line
         self.assertNotIn("costs[catalog.nam[0] + '#' + row.id]", page)                                       # the library's versions
         self.assertNotIn("share1(measured) + ' (measured)'", page)
-        script = (ROOT / 'focus_view.js').read_text(encoding='utf-8')
+        script = (UI / 'focus_view.js').read_text(encoding='utf-8')
         self.assertIn("measured = focusMeasured(value.costs, namEngines);", script)
 
 

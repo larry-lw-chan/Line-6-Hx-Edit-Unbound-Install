@@ -19,9 +19,11 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import focus_view
 import helix_native
+import ui_assets
 import workbench
 
 ROOT = Path(__file__).resolve().parent
+UI = ui_assets.UI                              # the pages, their scripts and pictures (frontend/ui; ui/ in the bundle)
 HOST_TO_ASSET = {host: name for name, host in focus_view.HOSTS.items()}
 ASSET_URL = re.compile(r"https://([a-z]+\.focus\.example)/")
 EDITABLE_ACTIONS = {"select", "set", "model", "capture", "ir", "snapshot", "snapValue", "add", "remove", "move",
@@ -1948,14 +1950,14 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path in ("/", "/workbench.html"):
-            source = (ROOT / "workbench.html").read_text(encoding="utf-8")
+            source = (UI / "workbench.html").read_text(encoding="utf-8")
             if self.server.live:
                 page = live_page(source, self.server.embedded)
             else:
                 page = embedded_page(source) if self.server.embedded else offline_page(source)
             self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path in ("/focus", "/focus_view.html"):
-            source = (ROOT / "focus_view.html").read_text(encoding="utf-8")
+            source = (UI / "focus_view.html").read_text(encoding="utf-8")
             if self.server.live:
                 page = live_focus_page(source, self.server.embedded)
             else:
@@ -2051,7 +2053,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         self._serve_file(folder, parts[3])
 
     def _static(self, url_path: str):
-        self._serve_file(ROOT, url_path.lstrip("/"))
+        self._serve_file(UI, url_path.lstrip("/"))
 
     def _serve_file(self, folder: Path | None, relative: str):
         if folder is None:

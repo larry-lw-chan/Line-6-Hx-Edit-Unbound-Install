@@ -7,7 +7,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 sys.path.insert(0, str(ROOT))
 
 from nam_library import Library, check_nam  # noqa: E402
@@ -126,7 +127,7 @@ class SummaryTests(unittest.TestCase):
 
 class PageTests(unittest.TestCase):
     def test_the_page_and_the_preview_carry_the_import(self):
-        page = (ROOT / 'library_card.html').read_text(encoding='utf-8')
+        page = (UI / 'library_card.html').read_text(encoding='utf-8')
         for needle in ('id="import"', 'id="importFiles" type="file" accept=".nam" multiple',
                        'id="importFolder" type="file" webkitdirectory', 'id="dropZone"',
                        "host?.postMessage('importNam:' + encodeURIComponent(file.name) + ':' + data)",

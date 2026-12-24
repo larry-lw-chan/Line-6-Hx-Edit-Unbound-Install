@@ -1,3 +1,18 @@
+# Modifications — the GUI lives in frontend
+
+- All GUI files moved from `backend/src` to `frontend/ui`: the five HTML pages, the 18 page JS files, their images
+  (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`) and
+  `real_names.csv`. The native GUI helpers moved from `backend/platform` to `frontend/platform`. `backend/src` now
+  holds Python only.
+- `backend/src/ui_assets.py` (new) is the one place Python finds them: `UI` is `frontend/ui` in a checkout and `ui/`
+  beside `src/` in the Electron bundle (same layout as platform/lib). `focus_view.py`, `nam_catalog.py`,
+  `nam_library.py`, `tone_preview.py`, `capture_icons.py`, `nav_resources.py`, `floor_store.py`, `floor_send.py`,
+  `workbench_demo.py`, `start-hx-edit-nam.pyw` and the asset-making scripts read/serve through it; no behaviour changes.
+- `frontend/scripts/bundle-backend.py` copies `frontend/ui` to `vendor/backend/ui` (and `clean` manages it), so the
+  packaged backend has the pages beside `src/`.
+- Tests and Node probes point their page reads at the new folder (via their own `UI` base), and the docs/AGENTS layout
+  and frontend README name it.
+
 # Modifications — save the live preset
 
 - `backend/src/floor_usb.py` — `Editor.save_preset(setlist, preset, name)`: the `0x47` SAVE_PRESET request
@@ -5,7 +20,7 @@
   (the unit replies at once and commits a moment later).
 - `backend/src/floor_live.py` — `save` now calls it and clears `modified`: the edit buffer is written to the loaded
   preset's stored slot. It only runs with the page's confirmation flag (`{confirm: true}`); nothing is sent without it.
-- `backend/src/workbench.html` — the Save button, the Presets view's Save and Ctrl+S go through `confirmSavePreset`:
+- `frontend/ui/workbench.html` — the Save button, the Presets view's Save and Ctrl+S go through `confirmSavePreset`:
   a confirmation saying the write goes to the Floor's stored copy (flash) and Undo does not take it back. "Save, then
   load" already asks its own question. `ask('save', {confirm: true})` is the one save ask.
 - tests: the 0x47 request + settle (fake USB unit), unconfirmed save sends nothing, a confirmed save stores the
@@ -16,7 +31,7 @@
 
 - `frontend/scripts/bundle-backend.py` — the Windows build: uv's Windows Python (python.exe, python313.dll, DLLs/, Lib/)
   is the bundled runtime; the app's Windows packages are msgpack, Pillow, pyusb and libusb-package (no Frida); the
-  host's `platform/` folder is copied (backend/platform/windows on Windows, platform/macos on macOS).
+  host's `platform/` folder is copied (frontend/platform/windows on Windows, frontend/platform/macos on macOS).
 - `frontend/scripts/build-windows.py` (new) — builds the Windows desktop app: bundles `vendor/backend`, then
   electron-builder writes the NSIS installer `frontend/dist/HX-Edit-Unbound-<version>-win-x64.exe`. `npm run dist:win`
   runs it. `.github/workflows/build-windows.yml` runs the same build in CI.
@@ -57,7 +72,7 @@
 - `frontend/src/main.js`, `frontend/src/menu.js` — the app starts the backend with `--live`, and **File → Reload From
   Helix Floor** posts the live session's `reload`.
 - `backend/src/build-windows.py` — packs the three new modules.
-- `backend/src/workbench.html` — a block's status line ends with its mono / stereo version: `Reverb · on · stereo`
+- `frontend/ui/workbench.html` — a block's status line ends with its mono / stereo version: `Reverb · on · stereo`
   (by the `@stereo` switch when the model has both versions; a stereo-only model is stereo, the rest mono; the ends,
   the split and the mixer have no version). Also the live `preset` ask now takes the presets list's number and the
   top bar's `previous` / `next` arrows as well as `{setlist, number}`.

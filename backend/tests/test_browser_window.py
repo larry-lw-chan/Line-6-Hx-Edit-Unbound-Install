@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from tone_browser import ROOT, SDK_VERSION, ToneBrowser, browser_command, write_browser_icon
-PLATFORM = Path(__file__).resolve().parents[1] / 'platform' / 'windows'
+PLATFORM = Path(__file__).resolve().parents[2] / 'frontend' / 'platform' / 'windows'
 
 
 class BrowserWindowTests(unittest.TestCase):

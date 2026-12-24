@@ -12,6 +12,7 @@ import msgpack
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1] / 'src'
+UI = ROOT.parent.parent / 'frontend' / 'ui'          # the pages, their scripts and pictures
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import focus_view  # noqa: E402
@@ -135,7 +136,7 @@ class RealGearArtTests(unittest.TestCase):
 
     @staticmethod
     def repository_files():
-        return {path: path.stat().st_mtime_ns for path in (ROOT / 'helix_model_icons').rglob('*') if path.is_file()}
+        return {path: path.stat().st_mtime_ns for path in (UI / 'helix_model_icons').rglob('*') if path.is_file()}
 
     def test_hx_edits_pictures_are_made_at_their_size_in_the_prepared_copy_only(self):
         res, before = self.prepared(), self.repository_files()
