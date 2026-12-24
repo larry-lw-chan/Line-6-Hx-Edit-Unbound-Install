@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="frontend/images/hx-edit-unbound-icon.png" alt="HX Edit Unbound" width="96">
+  <img src="docs/screenshots/hx-edit-unbound-icon.png" alt="HX Edit Unbound" width="96">
 </p>
 
 <h1 align="center">Line 6 HX Edit Unbound 1.1 &mdash; Windows &amp; macOS</h1>
@@ -26,18 +26,18 @@
 > is running it holds the USB interface, so the app falls back to the demo and its banner says why.
 
 <p align="center">
-  <img src="frontend/images/picker-showcase.png" alt="HX Edit Unbound Workbench with Built-in Tuner" width="900">
+  <img src="docs/screenshots/picker-showcase.png" alt="HX Edit Unbound Workbench with Built-in Tuner" width="900">
 </p>
 
 <p align="center">
   <em>Built-in functional Tuner in the top bar (listening on Line 6 Helix USB audio input)</em>
-  <img src="frontend/images/tuner-preview.png" alt="Built-in Functional Tuner" width="376"><br>
+  <img src="docs/screenshots/tuner-preview.png" alt="Built-in Functional Tuner" width="376"><br>
 </p>
 
 <p align="center">
   <em>The TONE3000 Publishable Key stays in the app's Workbench menu, and a saved key is never shown again</em>
-  <img src="frontend/images/tone3000-menu-key.jpg" alt="Menu Functional Tone3000 Api Key" width="900"><br>
-  <img src="frontend/images/tone3000-key.jpg" alt="Check API Key" width="900"><br>
+  <img src="docs/screenshots/tone3000-menu-key.jpg" alt="Menu Functional Tone3000 Api Key" width="900"><br>
+  <img src="docs/screenshots/tone3000-key.jpg" alt="Check API Key" width="900"><br>
 </p>
   
 ---
@@ -47,9 +47,8 @@
 | Folder | What it is | Main Contents |
 |---|---|---|
 | [`frontend/`](frontend/) | **The Electron app** (macOS and Windows) | `src/` (main process, preload, the page's host, menus, library, TONE3000 key window), `ui/` (the pages, JS and pictures), its node tests, `scripts/bundle-backend.py` and the macOS / Windows packagers. |
-| [`frontend/images/`](frontend/images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (39 screenshots + app icon). |
 | [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules only), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. The GUI pages live in [`frontend/ui/`](frontend/ui/). |
-| [`docs/`](docs/) | **Documentation** | The EN &amp; FR manuals (`guide/`, PDF + HTML), `CHANGES.md`, the design notes (`FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`), the platform guides (`README-WINDOWS.md`, `README-MACOS.md`) and the screenshots. |
+| [`docs/`](docs/) | **Documentation** | The EN &amp; FR manuals (`guide/`, PDF + HTML), `CHANGES.md`, the design notes (`FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`), the platform guides (`README-WINDOWS.md`, `README-MACOS.md`) and `screenshots/` (39 screenshots + app icon). |
 | `backend/lib/` | **NAM converter (bundled)** | 9 files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json`, `LICENSE`. |
 
 > **Where do the built apps go?**  
@@ -61,15 +60,15 @@
 
 | Workbench Overview | Four Layouts: Workbench |
 |---|---|
-| ![Workbench Overview](frontend/images/workbench-labeled.png) | ![Workbench Layout](frontend/images/layout-workbench.png) |
+| ![Workbench Overview](docs/screenshots/workbench-labeled.png) | ![Workbench Layout](docs/screenshots/layout-workbench.png) |
 
 | Classic+ | Rig on Stage |
 |---|---|
-| ![Classic+](frontend/images/layout-classic-plus.png) | ![Rig on Stage](frontend/images/layout-stage.jpg) |
+| ![Classic+](docs/screenshots/layout-classic-plus.png) | ![Rig on Stage](docs/screenshots/layout-stage.jpg) |
 
 | Focus view | NAM Capture Library |
 |---|---|
-| ![Focus Mode](frontend/images/focus-mode.jpg) | ![NAM Library](frontend/images/library.png) |
+| ![Focus Mode](docs/screenshots/focus-mode.jpg) | ![NAM Library](docs/screenshots/library.png) |
 
 ---
 
