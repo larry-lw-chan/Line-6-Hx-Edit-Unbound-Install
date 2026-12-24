@@ -12,8 +12,8 @@ What this keeps, next to the NAM library:
   floor-sent.json      what the last finished send put on the Floor (the tool writes it)
   floor-look.json      the look last applied to the Floor ({"look": hash}); a different hash = a change still to apply
 
-The Floor tools come from an hx-unbound-floor checkout: HX_UNBOUND_FLOOR, settings "floorTools", or ../hx-unbound-floor
-next to this editor's folder (setup.ps1 puts it there, like helix-lt-nam). They need the firmware's developer file
+The Floor tools come from an hx-unbound-floor checkout: HX_UNBOUND_FLOOR, settings "floorTools", or the repository's
+lib/ folder (setup.ps1 and setup-macos.sh put it there, like helix-lt-nam). They need the firmware's developer file
 (.live.json, from the firmware builder): settings "floorLiveJson" or HX_LIVE_JSON, else the newest one in Downloads.
 """
 import hashlib
@@ -73,7 +73,7 @@ def tools_root(settings=None):
     """The hx-unbound-floor checkout, or None."""
     settings = _settings() if settings is None else settings
     for candidate in (os.environ.get('HX_UNBOUND_FLOOR'), settings.get('floorTools'),
-                      ROOT / 'hx-unbound-floor', ROOT.parent / 'hx-unbound-floor'):
+                      ROOT.parent / 'lib' / 'hx-unbound-floor', ROOT.parent.parent / 'lib' / 'hx-unbound-floor'):
         if candidate and (Path(candidate) / 'helix-floor' / 'floor' / 'auto' / 'floor_look.py').is_file():
             return Path(candidate).resolve()
     return None

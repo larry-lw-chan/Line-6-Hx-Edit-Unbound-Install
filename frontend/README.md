@@ -30,8 +30,7 @@ vendor/backend/
   runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, frida, pyusb
   src/               backend/src: workbench_demo.py, focus_view.py, workbench.html, its page modules and pictures
   platform/macos/    backend/platform/macos: the Frida scripts start-hx-edit-nam-macos.py injects, the ObjC sources
-  src/helix-lt-nam/  converter tools for start-hx-edit-nam-macos.py (it looks beside its own file)
-  helix-lt-nam/      the same tools where workbench_demo.py looks (beside src/)
+  lib/helix-lt-nam/  converter tools: workbench_demo.py and start-hx-edit-nam-macos.py look in lib/ (beside src/)
   src/gadget.dylib, src/tone-browser-macos.dylib   the live HX Edit NAM session (macOS arm64)
   art/               optional picture pack (--with-art)
   manifest.json      what the bundle holds

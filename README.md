@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="images/hx-edit-unbound-icon.png" alt="HX Edit Unbound" width="96">
+  <img src="frontend/images/hx-edit-unbound-icon.png" alt="HX Edit Unbound" width="96">
 </p>
 
 <h1 align="center">Line 6 HX Edit Unbound 1.1 &mdash; Windows &amp; macOS Installers</h1>
@@ -18,18 +18,18 @@
 > **New in this release — Functional Built-in Tuner:** This version adds a working **Tuner** directly in the top bar of HX Edit Unbound (listening over your Helix Floor USB audio input on Windows, or Web Audio input in the offline Workbench browser mode), alongside Workbench, Focus Mode, NAM Library, TONE3000, Art Packs, and Level Presets.
 
 <p align="center">
-  <img src="images/picker-showcase.png" alt="HX Edit Unbound Workbench with Built-in Tuner" width="900">
+  <img src="frontend/images/picker-showcase.png" alt="HX Edit Unbound Workbench with Built-in Tuner" width="900">
 </p>
 
 <p align="center">
   <em>Built-in functional Tuner in the top bar (listening on Line 6 Helix USB audio input)</em>
-  <img src="images/tuner-preview.png" alt="Built-in Functional Tuner" width="376"><br>
+  <img src="frontend/images/tuner-preview.png" alt="Built-in Functional Tuner" width="376"><br>
 </p>
 
 <p align="center">
   <em>Added the API public key function for Tone3000 to the main menu</em>
-  <img src="images/tone 3000 menu Key.jpg" alt="Menu Functional Tone3000 Api Key" width="900"><br>
-  <img src="images/tone 3000 Key.jpg" alt="Check API Key" width="900"><br>
+  <img src="frontend/images/tone 3000 menu Key.jpg" alt="Menu Functional Tone3000 Api Key" width="900"><br>
+  <img src="frontend/images/tone 3000 Key.jpg" alt="Check API Key" width="900"><br>
 </p>
   
 ---
@@ -39,11 +39,11 @@
 | Folder | What it is | Main Contents |
 |---|---|---|
 | [`frontend/`](frontend/) | **The Electron app** (Windows &amp; macOS) | `src/` (main process, preload, the page's host, menus, library, live session, TONE3000 key window), its node tests, `scripts/bundle-backend.py` and the packager. |
+| [`frontend/images/`](frontend/images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`36` screenshots + app icon). |
 | [`backend/`](backend/) | **The Python backend** (one copy, both systems) | `src/` (the Python modules, `workbench.html`, `focus_view.html` with their JS and pictures), `platform/windows/` (the C# helpers, `NamLibrary.exe`, `prepare-hx-edit.ps1`), `platform/macos/` (the ObjC sources, the Frida scripts injected into HX Edit), `tests/`, `requirements-dev.txt`, `requirements-train.txt`. |
 | [`packaging/windows/`](packaging/windows/) | **Windows installers &amp; scripts** | Inno Setup script (`HX-Edit-Unbound.iss`), 7-Zip packager (`build-installer.ps1`), setup/launcher scripts (`setup.ps1`, `start.ps1`, `demo-workbench.ps1`, `install-nam-training.ps1`, `installer.cmd`, `uninstall.cmd`), C# launcher (`HX-Edit-Unbound.exe`), PDF manuals (EN &amp; FR). |
 | [`packaging/macos/`](packaging/macos/) | **macOS installers &amp; scripts** | Standalone macOS installer (`Installer HX Edit Unbound.command`), Bash installer/launchers (`setup-macos.sh`, `start-macos.sh`, `demo-workbench-macos.sh`, `install-nam-training-macos.sh`, `uninstall-macos.sh`, `build-macos-dmg.sh`), ZIP packager (`build-installer-mac.ps1`), macOS PDF manuals (EN &amp; FR). |
-| `helix-lt-nam/`, `hx-unbound-floor/` | **Companion tools** | The NAM converter and the Floor tools, shared by both systems. |
-| [`images/`](images/) | **Gallery / Assets** | All application screenshots and icon assets used in documentation and this page (`36` screenshots + app icon). |
+| `lib/` | **Companion tools (dependencies)** | `helix-lt-nam/` (the NAM converter) and `hx-unbound-floor/` (the Floor tools), shared by both systems. |
 
 > **Where to download prebuilt installers (`.exe` / `.zip` / `.dmg` / `.pkg`)?**  
 > GitHub rejects Git commits containing files larger than 100 MB (and warns above 50 MB). Compiled installer binaries (`HX-Edit-Unbound-Setup-Inno.exe`, `HX-Edit-Unbound-Setup.zip`, `HX-Edit-Unbound-Setup-macOS.zip`) belong in the **Releases** tab of this repository, or can be rebuilt locally from [`packaging/windows/`](packaging/windows/) and [`packaging/macos/`](packaging/macos/).
@@ -54,19 +54,19 @@
 
 | Workbench Overview | Four Layouts: Workbench |
 |---|---|
-| ![Workbench Overview](images/workbench-labeled.png) | ![Workbench Layout](images/layout-workbench.png) |
+| ![Workbench Overview](frontend/images/workbench-labeled.png) | ![Workbench Layout](frontend/images/layout-workbench.png) |
 
 | Classic+ | Rig on Stage |
 |---|---|
-| ![Classic+](images/layout-classic-plus.png) | ![Rig on Stage](images/layout-stage.jpg) |
+| ![Classic+](frontend/images/layout-classic-plus.png) | ![Rig on Stage](frontend/images/layout-stage.jpg) |
 
 | Focus Mode | NAM Capture Library |
 |---|---|
-| ![Focus Mode](images/focus-mode.jpg) | ![NAM Library](images/library.png) |
+| ![Focus Mode](frontend/images/focus-mode.jpg) | ![NAM Library](frontend/images/library.png) |
 
 | Built-in TONE3000 Browser | Level Presets &amp; Art Packs |
 |---|---|
-| ![TONE3000](images/tone3000.png) | ![Level Presets](images/levels.png) |
+| ![TONE3000](frontend/images/tone3000.png) | ![Level Presets](frontend/images/levels.png) |
 
 ---
 

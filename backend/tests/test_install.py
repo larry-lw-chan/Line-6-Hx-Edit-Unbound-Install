@@ -141,9 +141,9 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("$ArtPacks = @('helix-gear-art', 'nam-gear-art', 'focus-backgrounds')", setup)
         self.assertIn("$KeyFile = Join-Path $SettingsFolder 'tone3000-publishable-key'", setup)
         self.assertIn("return $value -match '^t3k_pub_\\S+$'", setup)
-        self.assertIn("$Converter = Join-Path (Split-Path -Parent $AppRoot) 'helix-lt-nam'", setup)
+        self.assertIn("$Converter = Join-Path $LibDir 'helix-lt-nam'", setup)
         launcher = (ROOT / 'start-hx-edit-nam.pyw').read_text(encoding='utf-8')
-        self.assertIn("base / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)", launcher)
+        self.assertIn("base / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)", launcher)
         self.assertIn("PACK = ROOT.parent / 'art'", (ROOT / 'focus_view.py').read_text(encoding='utf-8'))
         self.assertIn('/.venv/', (REPO / '.gitignore').read_text(encoding='utf-8'))
         # (Windows PowerShell 5.1 with 'Stop' failed the first scratch run at the package probe: a program's error output

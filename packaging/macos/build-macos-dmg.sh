@@ -69,10 +69,10 @@ done
 
 PARENT_DIR="$(dirname "$SCRIPT_ROOT")"
 for repo in helix-lt-nam hx-unbound-floor; do
-  if [ -d "$COMPANION_ROOT/$repo" ]; then
-    copy_tree_filtered "$COMPANION_ROOT/$repo" "$PKG_PAYLOAD/$repo"
-  elif [ -d "$PARENT_DIR/$repo" ]; then
-    copy_tree_filtered "$PARENT_DIR/$repo" "$PKG_PAYLOAD/$repo"
+  if [ -d "$COMPANION_ROOT/lib/$repo" ]; then
+    copy_tree_filtered "$COMPANION_ROOT/lib/$repo" "$PKG_PAYLOAD/lib/$repo"
+  elif [ -d "$PARENT_DIR/lib/$repo" ]; then
+    copy_tree_filtered "$PARENT_DIR/lib/$repo" "$PKG_PAYLOAD/lib/$repo"
   fi
 done
 

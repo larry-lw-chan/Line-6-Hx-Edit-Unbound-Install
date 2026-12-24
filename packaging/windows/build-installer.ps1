@@ -21,9 +21,7 @@ foreach ($name in @('start.ps1','demo-workbench.ps1','setup.ps1','README.md','HX
 $sources = @{
   'src' = Join-Path $AppRoot 'src'
   'platform' = Join-Path $AppRoot 'platform'          # (the C# sources and NamLibrary.exe, beside src\)
-  'helix-lt-nam' = Join-Path (Split-Path -Parent $AppRoot) 'helix-lt-nam'
-  'hx-unbound-floor' = Join-Path (Split-Path -Parent $AppRoot) 'hx-unbound-floor'
-}
+  'lib' = Join-Path (Split-Path -Parent $AppRoot) 'lib'   # (helix-lt-nam and hx-unbound-floor, the repository's lib\)"
 foreach ($name in $sources.Keys) {
   $source = $sources[$name]
   if (Test-Path -LiteralPath $source) {

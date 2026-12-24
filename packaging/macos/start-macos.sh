@@ -10,7 +10,7 @@ elif [ -d "$SCRIPT_DIR/../../backend/src" ]; then
 else
   HERE="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 fi
-ROOT="$(cd "$HERE/.." && pwd -P)"      # (the folder beside the app: helix-lt-nam, hx-unbound-floor, frontend)
+ROOT="$(cd "$HERE/.." && pwd -P)"      # (the folder beside the app: lib/, frontend/)
 
 FROM_APP=0
 MODE=""
@@ -287,7 +287,7 @@ if [ "$MODE" = "build-app" ]; then
   elif [ -d "/Applications/Line6/HX Edit.app" ]; then
     BUILD_ARGS+=("/Applications/Line6/HX Edit.app")
   fi
-  for CONVERTER_DIR in "$HERE/helix-lt-nam" "$ROOT/helix-lt-nam"; do
+  for CONVERTER_DIR in "$HERE/lib/helix-lt-nam" "$ROOT/lib/helix-lt-nam"; do
     if [ -d "$CONVERTER_DIR/.git" ]; then
       BUILD_ARGS+=("--firmware-checkout" "$CONVERTER_DIR")
       break

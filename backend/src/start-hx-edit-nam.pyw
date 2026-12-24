@@ -13,11 +13,11 @@ import time
 
 
 ROOT = Path(__file__).resolve().parent
-# helix-lt-nam's converter: inside a built package (beside src), else beside the repository folder
+# helix-lt-nam's converter: in lib/ inside a built package ({app}\lib), else in the repository's lib/ folder
 FLOOR_SEEN = None   # the Floor's firmware profile for this launch (floor_firmware.detect), set by the launcher
-CONVERTER = next((base / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)
-                  if (base / 'helix-lt-nam' / 'tools' / 'nam2ir.py').is_file()),
-                 ROOT.parent.parent / 'helix-lt-nam' / 'tools' / 'nam2ir.py')
+CONVERTER = next((base / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py' for base in (ROOT.parent, ROOT.parent.parent)
+                  if (base / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py').is_file()),
+                 ROOT.parent.parent / 'lib' / 'helix-lt-nam' / 'tools' / 'nam2ir.py')
 TITLE = 'HX Edit Unbound'
 TRACE = Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'HX Edit NAM' / 'trace.log'
 
@@ -1403,7 +1403,7 @@ def main():
     if any(p.name.lower() in {'hx edit.exe', 'hx edit nam.exe'} for p in device.enumerate_processes()):
         raise RuntimeError('Close the open HX Edit window, then start HX Edit Unbound again.')
     if not CONVERTER.is_file():
-        raise FileNotFoundError('Keep the helix-lt-nam checkout next to this editor\'s folder for the built-in converter.')
+        raise FileNotFoundError('Keep the helix-lt-nam checkout in the repository\'s lib folder for the built-in converter.')
 
     profiles, scan_error = startup_profiles(floor_reference=args.floor_reference,
         scan=scan_profiles, converter_directory=CONVERTER.parent, hx_nam=args.hx_nam)

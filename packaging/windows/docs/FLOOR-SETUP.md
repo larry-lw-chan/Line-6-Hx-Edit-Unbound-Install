@@ -28,8 +28,8 @@ cd hx-edit-unbound\packaging\windows
 
 `setup.ps1` checks Windows, HX Edit 3.82, Python and Git, and says plainly what is missing. Then it:
 
-1. puts the converter ([andreidevs/helix-lt-nam](https://github.com/andreidevs/helix-lt-nam) at a fixed commit) at the repository root;
-2. puts the Floor tools (`hx-unbound-floor`) beside it and updates them when they are older than this editor;
+1. puts the converter ([andreidevs/helix-lt-nam](https://github.com/andreidevs/helix-lt-nam) at a fixed commit) in `lib\`;
+2. puts the Floor tools (`hx-unbound-floor`) in `lib\` beside it and updates them when they are older than this editor;
 3. makes the Python environment (`backend\.venv`) with the packages the editor needs;
 4. offers the art pack: the sharper gear pictures and scenes (about 210 MB, from [this release](https://github.com/Suddl3/hx-edit-unbound/releases/tag/gear-art-2026-11-22)), unzipped into `backend\art\`;
 5. asks once for your TONE3000 Publishable Key (it starts with `t3k_pub_`; never paste a Secret Key). Press Enter to skip.
@@ -74,7 +74,7 @@ Coming from an older clone (folder `hx-edit-nam`, or the `floor` / `floor-naviga
 
 ## Without the scripts
 
-`start.ps1` runs: `backend\.venv\Scripts\pythonw.exe backend\src\start-hx-edit-nam.pyw --unbound` (`--unbound` = `--floor-reference --navigation --nam-category`). The older command lines still work. The converter must sit at the repository root as `helix-lt-nam` (the editor's `backend\src` looks one and two folders up).
+`start.ps1` runs: `backend\.venv\Scripts\pythonw.exe backend\src\start-hx-edit-nam.pyw --unbound` (`--unbound` = `--floor-reference --navigation --nam-category`). The older command lines still work. The converter must sit in the repository's `lib\` folder as `helix-lt-nam` (the editor's `backend\src` looks in `lib\` one and two folders up).
 
 ## Versions
 

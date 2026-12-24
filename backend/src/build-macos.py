@@ -98,7 +98,7 @@ def package(source, checkout, release_version):
                 'prepare_editor(*map(Path, sys.argv[1:]))',
                 source, resources / 'HX Edit.app', work, cwd=ROOT)
         add_gadget(resources / 'gadget.dylib', work)
-        add_converter(resources / 'helix-lt-nam', checkout)
+        add_converter(resources / 'lib' / 'helix-lt-nam', checkout)
         for name in APP_FILES:
             shutil.copyfile(ROOT / name, resources / name)
         for name in ('nam_macos.js', 'tone_macos.js'):        # (the scripts injected into HX Edit)

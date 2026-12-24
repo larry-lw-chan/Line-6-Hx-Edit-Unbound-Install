@@ -20,12 +20,13 @@ jobs:
 
       - name: Fetch companion tools if missing
         run: |
-          if [ ! -d helix-lt-nam ]; then
-            git clone https://github.com/andreidevs/helix-lt-nam.git helix-lt-nam
-            git -C helix-lt-nam checkout c94834768546393420692794fdbb27c9cc31d718
+          mkdir -p lib
+          if [ ! -d lib/helix-lt-nam ]; then
+            git clone https://github.com/andreidevs/helix-lt-nam.git lib/helix-lt-nam
+            git -C lib/helix-lt-nam checkout c94834768546393420692794fdbb27c9cc31d718
           fi
-          if [ ! -d hx-unbound-floor ]; then
-            git clone --depth 1 https://github.com/Suddl3/hx-unbound-floor.git hx-unbound-floor
+          if [ ! -d lib/hx-unbound-floor ]; then
+            git clone --depth 1 https://github.com/Suddl3/hx-unbound-floor.git lib/hx-unbound-floor
           fi
 
       - name: Determine version

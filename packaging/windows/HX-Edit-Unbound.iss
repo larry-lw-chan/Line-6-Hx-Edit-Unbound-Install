@@ -65,8 +65,9 @@ Source: "{#PythonBase}\LICENSE.txt"; DestDir: "{app}\runtime"; Flags: ignorevers
 Source: "{#PythonBase}\DLLs\*"; DestDir: "{app}\runtime\DLLs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PythonBase}\Lib\*"; DestDir: "{app}\runtime\Lib"; Excludes: "site-packages\*,__pycache__\*,test\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PythonSitePackages}\*"; DestDir: "{app}\runtime\Lib\site-packages"; Excludes: "__pycache__\*,*.pyc"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\..\helix-lt-nam\*"; DestDir: "{app}\helix-lt-nam"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\..\hx-unbound-floor\*"; DestDir: "{app}\hx-unbound-floor"; Excludes: "helix-floor\build\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The companion checkouts (the converter and the Floor tools) go in lib\, beside src\ and platform\ as the backend looks for them.
+Source: "..\..\lib\helix-lt-nam\*"; DestDir: "{app}\lib\helix-lt-nam"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\lib\hx-unbound-floor\*"; DestDir: "{app}\lib\hx-unbound-floor"; Excludes: "helix-floor\build\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon

@@ -10,8 +10,8 @@ Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths un
       runtime/                 python-build-standalone (installed with uv): bin/python3.13, lib/...
       src/                     backend/src: the Python modules, workbench.html, its page modules and pictures
       platform/macos/          backend/platform/macos: the injected Frida scripts and the ObjC sources
-      src/helix-lt-nam/        the converter tools (start-hx-edit-nam-macos.py looks beside its own file)
-      helix-lt-nam/            the same tools where workbench_demo.py looks (beside src/)
+      lib/helix-lt-nam/        the converter tools: workbench_demo.py and start-hx-edit-nam-macos.py look in lib/
+                               (beside src/, as in a checkout's repository root)
       src/gadget.dylib, src/tone-browser-macos.dylib   the live HX Edit NAM session (macOS arm64), when buildable
       art/                     the optional picture pack (backend/art), with --with-art
       manifest.json            what this bundle holds
@@ -57,7 +57,7 @@ GADGET_HASH = "2b01bde3363912641641933eda2aadaa9f1f7e3d7cc5db8260ce4d6990365e84"
 GADGET_URL = ("https://github.com/frida/frida/releases/download/17.5.2/"
               "frida-gadget-17.5.2-macos-universal.dylib.xz")
 IGNORE = shutil.ignore_patterns("build", "__pycache__", "*.pyc", "*.pyo", "*.exe", "*.dll", "*.pdb", ".DS_Store")
-MANAGED = ("src", "platform", "helix-lt-nam", "runtime", "art")
+MANAGED = ("src", "platform", "lib", "runtime", "art")
 
 
 def default_arch() -> str:
@@ -107,7 +107,7 @@ def copy_platform(output: Path) -> Path:
 
 
 def copy_converter(output: Path, checkout: Path | None) -> list[str]:
-    choices = [folder for folder in (checkout, BACKEND / "helix-lt-nam", REPO / "helix-lt-nam")
+    choices = [folder for folder in (checkout, BACKEND / "lib" / "helix-lt-nam", REPO / "lib" / "helix-lt-nam")
                if folder and (folder / "tools" / "nam2ir.py").is_file()]
     if not choices:
         raise SystemExit("helix-lt-nam (its tools/nam2ir.py) was not found; pass --firmware-checkout PATH.")
@@ -117,16 +117,13 @@ def copy_converter(output: Path, checkout: Path | None) -> list[str]:
         origin = source / name
         if not origin.is_file():
             continue
-        for folder in (output / "helix-lt-nam", output / "src" / "helix-lt-nam"):
-            destination = folder / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(origin, destination)
+        destination = output / "lib" / "helix-lt-nam" / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(origin, destination)
         copied.append(name)
     if not copied:
         raise SystemExit(f"helix-lt-nam at {source} holds none of the converter tools.")
-    upstream = f"{source}\n"
-    for folder in (output / "helix-lt-nam", output / "src" / "helix-lt-nam"):
-        (folder / "UPSTREAM.txt").write_text(upstream, encoding="utf-8")
+    (output / "lib" / "helix-lt-nam" / "UPSTREAM.txt").write_text(f"{source}\n", encoding="utf-8")
     say(f"converter: {len(copied)} files from {source}")
     return copied
 

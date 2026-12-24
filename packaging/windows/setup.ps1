@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Checks Windows (64-bit), the official HX Edit 3.82, Python 3.10+ (64-bit) and Git; puts the converter
-  (andreidevs/helix-lt-nam, a fixed commit) next to the app (backend\ in a checkout); makes its Python environment (.venv) with the
+  (andreidevs/helix-lt-nam, a fixed commit) in the repository's lib folder; makes its Python environment (.venv) with the
   packages the editor needs; offers the sharper gear pictures; asks once for your TONE3000 Publishable Key.
   HX Edit itself is never copied or changed here: each launch makes its own copy from your install.
 
@@ -125,8 +125,10 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 }
 Done 'Git found'
 
-# 5. The converter: andreidevs/helix-lt-nam next to this folder, at the commit this editor is made for
-$Converter = Join-Path (Split-Path -Parent $AppRoot) 'helix-lt-nam'
+# 5. The converter: andreidevs/helix-lt-nam in the repository's lib folder, at the commit this editor is made for
+$LibDir = Join-Path (Split-Path -Parent $AppRoot) 'lib'
+New-Item -ItemType Directory -Force -Path $LibDir | Out-Null
+$Converter = Join-Path $LibDir 'helix-lt-nam'
 if (Test-Path -LiteralPath (Join-Path $Converter '.git')) {
   $at = (& git -C $Converter rev-parse HEAD 2>$null)
   if ($at -eq $ConverterCommit) { Skip "The converter is already there ($Converter, commit $($at.Substring(0, 7)))" }
@@ -145,8 +147,8 @@ if (Test-Path -LiteralPath (Join-Path $Converter '.git')) {
   Done "The converter is in $Converter (commit $($ConverterCommit.Substring(0, 7)))"
 }
 
-# 5b. The Floor tools: Suddl3/hx-unbound-floor next to this folder (Send to Floor; floor_send.py finds it there)
-$FloorTools = Join-Path (Split-Path -Parent $AppRoot) 'hx-unbound-floor'
+# 5b. The Floor tools: Suddl3/hx-unbound-floor in the repository's lib folder (Send to Floor; floor_send.py finds it there)
+$FloorTools = Join-Path $LibDir 'hx-unbound-floor'
 # (the contract this editor's send and look files need: helix-floor/floor/store_input.py CONTRACT, src/floor_send.py
 # TOOLS_CONTRACT; tools from before it would send no capture pictures, so an existing checkout is brought up to date)
 $FloorToolsContract = 2

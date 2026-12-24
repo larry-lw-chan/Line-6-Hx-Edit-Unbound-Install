@@ -11,8 +11,8 @@ ART_TAG="gear-art-2026-11-22"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 # Where the pieces are. A repository checkout keeps the app in backend/ (src/ and platform/), this installer in
-# packaging/macos/ and the converter and Floor tools at the repository root; an unpacked installer keeps everything
-# beside its macos/ scripts (src/, docs/, helix-lt-nam/ ...).
+# packaging/macos/ and the converter and Floor tools in lib/; an unpacked installer keeps everything beside its
+# macos/ scripts (src/, lib/, docs/ ...).
 if [ -d "$SCRIPT_DIR/../../backend/src" ]; then
   REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
   SOURCE_ROOT="$REPO_ROOT"
@@ -279,17 +279,18 @@ if [ "$SOURCE_ROOT" != "$TARGET_REAL" ]; then
 fi
 chmod +x "$TARGET_REAL/macos/"*.sh "$TARGET_REAL/macos/"*.command 2>/dev/null || true
 
-# Copy or clone companion repos (helix-lt-nam & hx-unbound-floor)
+# Copy or clone the companion checkouts (helix-lt-nam & hx-unbound-floor) into the app's lib/ folder
+mkdir -p "$TARGET_REAL/lib"
 copy_companion() {
   local name="$1"
-  local dest="$TARGET_REAL/$name"
+  local dest="$TARGET_REAL/lib/$name"
   if [ -d "$dest" ] && [ "$APP_ROOT" = "$TARGET_REAL" ]; then
     ok "$name ($(msg "déjà présent" "already present"))"
     return 0
-  elif [ -d "$COMPANION_ROOT/$name" ]; then
+  elif [ -d "$COMPANION_ROOT/lib/$name" ]; then
     rm -rf "$dest"
     mkdir -p "$dest"
-    (cd "$COMPANION_ROOT/$name" && tar --exclude='.git' --exclude='build' --exclude='__pycache__' -cf - .) | (cd "$dest" && tar -xf -)
+    (cd "$COMPANION_ROOT/lib/$name" && tar --exclude='.git' --exclude='build' --exclude='__pycache__' -cf - .) | (cd "$dest" && tar -xf -)
     ok "$name ($(msg "inclus dans le paquet" "from installer package"))"
     return 0
   fi
@@ -299,8 +300,8 @@ copy_companion() {
 if ! copy_companion "helix-lt-nam"; then
   if [ "$HAS_GIT" -eq 1 ]; then
     msg "  ..  Téléchargement de helix-lt-nam..." "  ..  Cloning helix-lt-nam..."
-    git clone --quiet "$FIRMWARE_REPO" "$TARGET_DIR/helix-lt-nam"
-    git -C "$TARGET_DIR/helix-lt-nam" -c advice.detachedHead=false checkout --quiet "$FIRMWARE_COMMIT"
+    git clone --quiet "$FIRMWARE_REPO" "$TARGET_REAL/lib/helix-lt-nam"
+    git -C "$TARGET_REAL/lib/helix-lt-nam" -c advice.detachedHead=false checkout --quiet "$FIRMWARE_COMMIT"
     ok "helix-lt-nam"
   else
     warn_msg "helix-lt-nam absent et Git indisponible."
@@ -310,7 +311,7 @@ fi
 if ! copy_companion "hx-unbound-floor"; then
   if [ "$HAS_GIT" -eq 1 ]; then
     msg "  ..  Téléchargement de hx-unbound-floor..." "  ..  Cloning hx-unbound-floor..."
-    git clone --quiet --depth 1 "$FLOOR_REPO" "$TARGET_DIR/hx-unbound-floor" || warn_msg "hx-unbound-floor clone failed."
+    git clone --quiet --depth 1 "$FLOOR_REPO" "$TARGET_REAL/lib/hx-unbound-floor" || warn_msg "hx-unbound-floor clone failed."
   else
     warn_msg "hx-unbound-floor absent et Git indisponible."
   fi

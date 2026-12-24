@@ -11,19 +11,22 @@ demo and the test suite run without any hardware.
 
 | Path | What it is |
 |---|---|
-| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `test/` (node tests), `scripts/` (`bundle-backend.py`, `build-macos.sh`). |
+| `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `test/` (node tests), `scripts/` (`bundle-backend.py`, `build-macos.sh`), and `images/` (the screenshots the root `README.md` shows). |
 | `backend/src/` | the Python backend: every `.py`/`.pyw` module and the pages they serve (`workbench.html`, `focus_view.html`, their JS, `library_card.html`, `tone_card.html`, `tone_side.html`) plus the pictures they read (`helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/`, `nav_images/`, `real_names.csv`). |
 | `backend/platform/windows/` | the Windows native pieces only: the C# sources (`NamLibrary.cs`, `focus_view.cs`, `tone_browser.cs`, the two launchers), the committed `NamLibrary.exe` + its `.sha256`, and `prepare-hx-edit.ps1`. |
 | `backend/platform/macos/` | the macOS native pieces only: the ObjC sources (`tone_browser_macos.m`, `macos-launcher.m`) and the Frida scripts injected into HX Edit (`nam_macos.js`, `tone_macos.js`). |
 | `backend/tests/` | the one pytest suite (~1150 tests, pinned by `pytest.ini`) + node probes (`*_probe.cjs`), so Node must be on PATH. `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`frida`, `msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`) and the NAM training tools. |
 | `packaging/windows/`, `packaging/macos/` | the installers, launchers, installer build scripts, icons and manuals for each system. |
-| `helix-lt-nam/`, `hx-unbound-floor/` | the companion checkouts (NAM converter, Floor tools), shared by both systems. |
+| `lib/` | the companion checkouts both systems share: `helix-lt-nam/` (the NAM converter, `nam2ir.py` …) and `hx-unbound-floor/` (the Floor tools). `lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
 
-**`src/` and `platform/` are siblings.** That is the rule everything relies on: in a checkout the backend root is
-`backend/`; in the installed Windows app it is `{app}/`; in the Electron bundle it is `Contents/Resources/backend`.
-So `ROOT.parent / 'platform' / 'windows'` (where `ROOT = Path(__file__).resolve().parent` inside `src/`) finds the
-native pieces everywhere — keep that shape when you package.
+**`src/`, `platform/` and `lib/` sit beside each other.** That is the rule everything relies on: in a checkout the
+backend root is `backend/` (its `lib/` is the repository's `lib/`, one level up); in the installed Windows app it is
+`{app}/` (`{app}/src`, `{app}/platform`, `{app}/lib`); in the Electron bundle it is `Contents/Resources/backend`
+(`src/`, `platform/macos/`, `lib/`). So `ROOT.parent / 'platform' / 'windows'` (where `ROOT = Path(__file__).resolve().parent`
+inside `src/`) finds the native pieces, and the converter/Floor tools are looked up as `lib/<name>` in the backend root
+or its parent (`next((base / 'lib' / 'helix-lt-nam' … for base in (ROOT.parent, ROOT.parent.parent)))`) — keep that
+shape when you package.
 
 ## How the app fits together
 

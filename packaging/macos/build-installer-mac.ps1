@@ -77,8 +77,8 @@ def add_tree(zf: zipfile.ZipFile, src_dir: Path, dst_rel: Path, extra_skip_rel: 
             add_file(zf, fpath, dst_rel / rel_dir / fname)
 
 
-# A repository checkout keeps the app in backend/ (src/ and platform/) and the converter and Floor tools at the
-# repository root; an unpacked installer keeps everything beside its macos/ scripts.
+# A repository checkout keeps the app in backend/ (src/ and platform/) and the converter and Floor tools in lib/;
+# an unpacked installer keeps everything beside its macos/ scripts.
 repo_root = root.parent.parent if (root.parent.parent / "backend" / "src").is_dir() else root.parent
 app_root = repo_root / "backend" if (repo_root / "backend" / "src").is_dir() else repo_root
 
@@ -111,10 +111,10 @@ with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslev
     add_tree(zf, app_root / "src", Path("src"))
     add_tree(zf, app_root / "platform" / "macos", Path("platform/macos"))
 
-    lt_dir = repo_root / "helix-lt-nam"
-    fl_dir = repo_root / "hx-unbound-floor"
-    add_tree(zf, lt_dir, Path("helix-lt-nam"))
-    add_tree(zf, fl_dir, Path("hx-unbound-floor"), extra_skip_rel={"helix-floor/build"})
+    lt_dir = repo_root / "lib" / "helix-lt-nam"
+    fl_dir = repo_root / "lib" / "hx-unbound-floor"
+    add_tree(zf, lt_dir, Path("lib/helix-lt-nam"))
+    add_tree(zf, fl_dir, Path("lib/hx-unbound-floor"), extra_skip_rel={"helix-floor/build"})
 
 print(f"Built standalone macOS installer ZIP ({version}): {out_zip} ({out_zip.stat().st_size} bytes)")
 '@

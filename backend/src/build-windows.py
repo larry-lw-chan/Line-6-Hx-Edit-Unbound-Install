@@ -111,9 +111,9 @@ def package_windows(version, worktree=False):
             for name in ('LICENSE.txt', 'NOTICE.txt'):
                 (browser / name).write_bytes(sdk.read(name))
 
-        firmware = ROOT.parent.parent / 'helix-lt-nam'
+        firmware = ROOT.parent.parent / 'lib' / 'helix-lt-nam'
         for name in FIRMWARE_FILES:
-            destination = stage / 'helix-lt-nam' / name
+            destination = stage / 'lib' / 'helix-lt-nam' / name
             destination.parent.mkdir(parents=True, exist_ok=True)
             if worktree:            # the checkout as it is, uncommitted changes included (a personal build)
                 destination.write_bytes((firmware / name).read_bytes())
@@ -122,7 +122,7 @@ def package_windows(version, worktree=False):
                     ['git', '-C', str(firmware), 'show', f'{FIRMWARE_REV}:{name}']))
         rev = subprocess.check_output(['git', '-C', str(firmware), 'rev-parse', 'HEAD'], text=True).strip() \
             if worktree else FIRMWARE_REV
-        (stage / 'helix-lt-nam' / 'UPSTREAM.txt').write_text(
+        (stage / 'lib' / 'helix-lt-nam' / 'UPSTREAM.txt').write_text(
             f'https://github.com/andreidevs/helix-lt-nam/tree/{rev}' + (' + local changes' if worktree else '') + '\n',
             encoding='ascii')
 

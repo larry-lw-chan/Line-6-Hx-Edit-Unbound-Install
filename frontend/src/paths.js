@@ -27,11 +27,11 @@ function bundledBackend(root = repoRoot()) {
 
 /**
  * The folder that holds the Python backend: `src/` (the app's own modules and its pages) and `platform/` (the native
- * helpers) with its neighbours (helix-lt-nam/ for the converter, art/ for the optional picture pack). In a checkout
- * that is backend/ — the sources themselves, never the copy inside frontend/vendor/backend (its runtime is used when
- * bundled, but its src/ is a build-time copy and would go stale as soon as the sources change); to run the bundled
- * layout on purpose (the live HX Edit NAM pieces live there), point HX_EDIT_UNBOUND_BACKEND at it. In the packaged
- * app it is Contents/Resources/backend.
+ * helpers), with art/ beside it for the optional picture pack; the companion checkouts (helix-lt-nam, hx-unbound-floor)
+ * live in the repository's lib/ folder. In a checkout that is backend/ — the sources themselves, never the copy inside
+ * frontend/vendor/backend (its runtime is used when bundled, but its src/ is a build-time copy and would go stale as
+ * soon as the sources change); to run the bundled layout on purpose (the live HX Edit NAM pieces live there), point
+ * HX_EDIT_UNBOUND_BACKEND at it. In the packaged app it is Contents/Resources/backend.
  */
 function backendRoot({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot(), env = process.env } = {}) {
   if (env.HX_EDIT_UNBOUND_BACKEND) return path.resolve(env.HX_EDIT_UNBOUND_BACKEND);
