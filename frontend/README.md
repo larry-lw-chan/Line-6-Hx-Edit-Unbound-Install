@@ -70,6 +70,8 @@ On a Mac whose `python3` has no `msgpack`/`Pillow`, either `brew install python@
 HX_EDIT_UNBOUND_PYTHON=/path/to/python3 npm start
 ```
 
+`requirements-dev.txt` also installs `pyusb` for the live Workbench; on Windows it installs `libusb-package` too.
+
 | Environment variable | Effect |
 |---|---|
 | `HX_EDIT_UNBOUND_PYTHON` | the Python to run the backend with (tried first) |

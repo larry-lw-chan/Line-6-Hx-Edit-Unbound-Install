@@ -17,8 +17,8 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 | `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `test/` (node tests), and `scripts/` (`bundle-backend.py`, `build-macos.sh`, `build-windows.py`). |
 | `frontend/ui/` | all GUI assets. The standalone app serves `workbench.html` and `focus_view.html`; both load `pane_controls.js` and `floor_packs.js`, and the Workbench also loads `workbench_layout.js`. Their pictures live in `helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/` and `nav_images/`; `real_names.csv` supplies names. Old HX Edit-injected view files (`library_card.html`, `tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) remain in this folder but the standalone pages do not load them. The Python backend reads/serves the live page files through `backend/src/ui_assets.py` (a checkout's `frontend/ui`; `ui/` beside `src/` in the bundle). |
 | `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py`, `floor_*.py`, `nam_*.py`, …). |
-| `backend/tests/` | the one pytest suite (420 tests collected; 397 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
-| `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`) and the NAM training tools. |
+| `backend/tests/` | the one pytest suite (421 tests collected; 398 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
+| `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`, `pyusb`, and `libusb-package` on Windows) and the NAM training tools. |
 | `docs/` | the player docs: `README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (EN/FR manuals, PDF + HTML) and `screenshots/` (the manual and README pictures, 39 screenshots + app icon). |
 | `backend/lib/` | the 9 bundled NAM converter files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json` and `LICENSE`. `backend/lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
 | `.github/workflows/` | `build-macos.yml` and `build-windows.yml` are the manual/reusable desktop builds; `release.yml` runs on a `v*` tag, calls both and publishes the `.dmg` and `.exe` GitHub Release assets. |
@@ -67,11 +67,11 @@ as `lib/` beside `src/`. Keep that shape when you package.
 
 ## Verified commands
 
-Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` (all of `requirements-dev.txt` except the audio
-ones, which only the Floor features need).
+Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` and `pyusb` (all of `requirements-dev.txt`
+except the audio-only packages and the Windows-only `libusb-package`).
 
 ```bash
-# one suite, no module-name clashes (pyproject.toml pins testpaths): 397 passed, 23 skipped on this Mac
+# one suite, no module-name clashes (pyproject.toml pins testpaths): 398 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
 cd frontend && npm test                    # node --test: 40 pass
 node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
@@ -80,7 +80,7 @@ HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/pytho
     backend/tests/test_floor_capture_set_contract.py -q                    # the Floor-tool contract: needs HX Edit's res
 ```
 
-The suite is green on this Mac (397 passed, 23 skipped at this checkout).
+The suite is green on this Mac (398 passed, 23 skipped at this checkout).
 
 Building: `bash frontend/scripts/build-macos.sh` (dmg) and `python frontend/scripts/build-windows.py` (NSIS
 installer, run on Windows) both bundle the Python runtime, and are what `.github/workflows/build-macos.yml` and

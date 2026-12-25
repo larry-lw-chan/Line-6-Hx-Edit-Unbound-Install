@@ -1,3 +1,11 @@
+# Modifications — pyusb in the checkout requirements
+
+- Added the bundled runtime's live-USB packages to `backend/requirements-dev.txt`: `pyusb==1.3.1` on every platform
+  and `libusb-package==1.0.30.1` on Windows.
+- This is why `npm start` reported "live session unavailable: pyusb is not installed in this Python runtime" after
+  the vendor bundle was removed: the checkout `.venv` became the Python the app used, and it had no pyusb.
+- A guard test keeps the development requirements in step with the bundler's USB package pins.
+
 # Modifications — the app follows preset changes made on the Floor
 
 - `floor_live.LiveSession.device_status()` now reports when its 5-second poll adopted a unit-side change (a preset
