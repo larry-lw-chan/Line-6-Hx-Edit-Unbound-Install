@@ -1,3 +1,11 @@
+# Modifications — the app follows preset changes made on the Floor
+
+- `floor_live.LiveSession.device_status()` now reports when its 5-second poll adopted a unit-side change (a preset
+  switch, a knob move, or another edit made on the Helix). `/api/live` passes that `changed` flag to the page.
+- The live banner then fetches `/api/boot` and feeds the fresh messages to the current Workbench or Focus view
+  receiver, so the displayed preset, chain and values follow the Floor instead of only updating the banner text.
+- The banner falls back to a page reload if no receiver is available or the state fetch fails.
+
 # Modifications — generated backend bundle lives in frontend/build
 
 - Removed the stale, ignored `frontend/vendor/` build output.

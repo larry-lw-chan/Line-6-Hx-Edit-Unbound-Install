@@ -46,7 +46,8 @@ HX Edit.
   model, add/remove/move, tempo, snapshots, the routing ends, preset loading, undo/redo, **File → Reload From Helix
   Floor**, and **Save** (the Save button or Ctrl+S, after a confirmation: a flash write to the preset's stored slot;
   Undo does not take it back). With HX Edit running or no Helix on USB the banner says why. It uses the bundled
-  `pyusb` and the `libusb-package` DLL.
+  `pyusb` and the `libusb-package` DLL. The 5-second `/api/live` poll refreshes the page with the unit's state when a
+  preset is switched or a knob turned on the Floor itself.
 * **Workbench → TONE3000 Publishable Key…** saves the key to
   `%LOCALAPPDATA%\HX Edit NAM\tone3000-publishable-key` or removes it. Only
   `t3k_pub_…` keys are accepted, and a saved key is never shown again.

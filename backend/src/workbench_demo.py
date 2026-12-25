@@ -1901,11 +1901,19 @@ _LIVE_BANNER_JS = r"""
             banner.append(label);
             document.body.prepend(banner);
         }
+        const loadState = () => {
+            const receive = window.workbenchReceive || window.focusReceive;
+            if (typeof receive !== 'function') { window.location.reload(); return; }
+            fetch('/api/boot').then(response => response.json()).then(messages => {
+                for (const message of Array.isArray(messages) ? messages : []) receive(message);
+            }).catch(() => { window.location.reload(); });
+        };
         const refresh = () => fetch('/api/live').then(response => response.json()).then(status => {
             if (status && status.live) {
-                label.className = label.className.replace('offline', '').trim() + ' live-label';
+                label.className = 'live-label';
                 label.textContent = `LIVE · ${status.model || 'Helix'} · setlist ${(status.setlist || 0) + 1} preset ${(status.preset || 0) + 1}`
                     + ` · ${status.name || '(unnamed)'}${status.modified ? ' · edited' : ''}`;
+                if (status.changed) loadState();             // (the unit's own preset switch or knob move: catch up)
             } else {
                 label.className = 'live-label offline';
                 label.textContent = `NOT CONNECTED${status && status.error ? ' · ' + status.error : ''}`;
@@ -1934,7 +1942,8 @@ class DemoServer(ThreadingHTTPServer):
 
 
 def _live_status(server: "DemoServer") -> dict:
-    """What the live banner asks for: the unit and its preset when the session is live, else why it is not."""
+    """What the live banner asks for: the unit and its preset when the session is live, else why it is not.
+    A live session's `changed` flag asks the banner to load the page's fresh state after a unit-side change."""
     status = getattr(server.session, "device_status", None)
     if callable(status):
         return status()

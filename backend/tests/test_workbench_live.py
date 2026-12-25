@@ -2,6 +2,7 @@
 when no unit answers. No hardware: the session is a demo session or a fake live one."""
 import contextlib
 import json
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -63,6 +64,12 @@ class LivePageTests(unittest.TestCase):
         self.assertTrue("Find captures and send them to the Floor" in page_text, "the page's own words are gone")
         self.assertTrue("const OLD_PAGES = new Set(['tone']);" in page_text, "the TONE3000 pane was switched off")
 
+    def test_the_live_banner_loads_the_new_state_after_a_unit_change(self):
+        probe = Path(__file__).with_name('live_banner_probe.cjs')
+        result = subprocess.run(['node', str(probe)], input=workbench_demo._LIVE_BANNER_JS,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_the_app_s_live_page_leaves_the_host_to_the_preload(self):
         source = workbench_demo.UI.joinpath("workbench.html").read_text(encoding="utf-8")
         page_text = workbench_demo.live_page(source, embedded=True)
@@ -97,11 +104,12 @@ class LiveServerTests(unittest.TestCase):
         class LiveFake(workbench_demo.DemoSession):
             def device_status(self):
                 return {"live": True, "model": "Helix Floor", "name": "US Double Nrm", "preset": 0, "setlist": 0,
-                        "modified": True}
+                        "modified": True, "changed": True}
 
         with running(live=True, session=LiveFake(catalog())) as url:
             self.assertEqual(status(url)["name"], "US Double Nrm")
             self.assertTrue(status(url)["live"])
+            self.assertTrue(status(url)["changed"])
 
     def test_focus_view_is_served_live_as_well(self):
         with running(live=True, embedded=True) as url:

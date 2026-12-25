@@ -115,7 +115,7 @@ The 9 converter files are in [`backend/lib/`](backend/lib/) and are staged as `l
 The generated backend bundle is written to the ignored `frontend/build/backend/` folder.
 
 ```bash
-.venv/bin/python -m pytest -q              # 395 passed, 23 skipped (418 collected) on this Mac
+.venv/bin/python -m pytest -q              # 397 passed, 23 skipped (420 collected) on this Mac
 cd frontend && npm test                    # 40 Node tests
 bash frontend/scripts/build-macos.sh       # macOS .dmg
 python frontend/scripts/build-windows.py   # Windows NSIS .exe, run on Windows

@@ -1103,14 +1103,14 @@ class LiveSession(workbench_demo.DemoSession):
     def device_status(self):
         """What the page's live banner shows: the unit, its preset and whether it has unsaved changes. The page asks
         every 5 s, so this also takes the unit's own state again when it changed (a preset switched or a knob turned
-        on the Floor itself, or a write of ours the unit normalized)."""
+        on the Floor itself, or a write of ours the unit normalized). `changed` tells that page to load the new state."""
         try:
-            self._poll_unit()
+            changed = self._poll_unit()
         except Exception as error:                                    # (the unit unplugged, gone busy, …)
             return {'live': False, 'error': str(error)}
         return {'live': True, 'model': self.model, 'name': self.current_preset.get('name', ''),
                 'preset': self.current_preset.get('preset', 0), 'setlist': self.current_preset.get('setlist', 0),
-                'modified': bool(self.current_preset.get('modified'))}
+                'modified': bool(self.current_preset.get('modified')), 'changed': changed}
 
     def _poll_unit(self):
         """Adopt what the unit says now when it is not what this session shows: a preset switched on the unit, a knob

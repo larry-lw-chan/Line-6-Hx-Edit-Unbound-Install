@@ -426,6 +426,7 @@ def test_a_stored_preset_is_loaded_and_read_back(live):
     assert live.editor.loads == [(1, 1)]
     assert live.state['preset']['name'] == 'Second Preset'
     assert live.state['preset']['number'] == 1
+    assert live.device_status()['changed'] is False
 
 
 def test_a_preset_is_chosen_by_number_or_by_its_neighbours(live):
@@ -584,7 +585,7 @@ def test_the_editor_is_closed_with_the_session(live):
 def test_the_device_status_names_the_unit_and_the_preset(live, tmp_path):
     status = live.device_status()
     assert status == {'live': True, 'model': 'Helix Floor', 'name': 'Test Preset', 'preset': 0, 'setlist': 0,
-                      'modified': False}
+                      'modified': False, 'changed': False}
     # an unknown product carries no name (the page falls back to its own word)
     other = floor_live.LiveSession(catalog(), resources(tmp_path), editor=FakeEditor(product=0x9999))
     assert other.device_status()['model'] == ''
@@ -597,17 +598,25 @@ def test_the_status_poll_picks_up_a_preset_switched_on_the_unit(live):
     live.editor.number, live.editor.name = 1, 'Second Preset'      # (the Floor's own footswitch)
     status = live.device_status()
     assert status['preset'] == 1 and status['name'] == 'Second Preset'
+    assert status['changed'] is True
     assert live.state['preset'] == {'setlist': 0, 'number': 1, 'name': 'Second Preset'}
     assert live._undo_blobs == [] and live._redo_blobs == []       # (history of the old preset is gone)
+    assert live.device_status()['changed'] is False
 
 
 def test_the_status_poll_picks_up_a_knob_moved_on_the_unit(live):
     magic, sections = helix_blob.decode(live.editor.blob)
     helix_blob.set_block_value(helix_blob.grid(sections, 0)[1], 1, 0.77)   # (Bass: not snapshot-controlled)
     live.editor.blob = helix_blob.encode(magic, sections)
-    live.device_status()
+    assert live.device_status()['changed'] is True
     assert live.state['values']['Bass'] == pytest.approx(0.77)
     assert live.state['selected'] == {'dsp': 0, 'id': 'block0'}
+    assert live.device_status()['changed'] is False
+
+
+def test_the_status_poll_does_not_call_an_app_edit_a_unit_change(live):
+    live.handle({'name': 'set', 'value': {'dsp': 0, 'id': 'block0', 'key': 'Drive', 'value': 0.62}})
+    assert live.device_status()['changed'] is False
 
 
 def test_a_status_poll_that_cannot_reach_the_unit_says_so(live):

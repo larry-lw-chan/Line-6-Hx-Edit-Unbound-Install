@@ -46,9 +46,9 @@ HX Edit.
   (recall, a snapshot's own values and bypass, its name), the routing ends (each path's input and output, the split's
   type, the split's and the mixer's place, lane B's own input or output), loading a stored preset, undo and redo, and
   **File &rarr; Reload From Helix Floor** to take the unit's preset again. The banner's 5-second `/api/live` poll also
-  takes the unit's state again when a preset is switched or a knob turned on the Floor itself. **Saving** writes the
-  edit buffer to the preset's stored slot on the Floor (the Save button or Ctrl+S, after a confirmation — that is a
-  flash write, and Undo does not take it back). Still offline-only (they answer with a notice): captures and IR slots
+  refreshes the page with the unit's state when a preset is switched or a knob turned on the Floor itself.
+  **Saving** writes the edit buffer to the preset's stored slot on the Floor (the Save button or Ctrl+S, after a
+  confirmation — that is a flash write, and Undo does not take it back). Still offline-only (they answer with a notice): captures and IR slots
   (the live Workbench lists none — the unit's IR store is not read yet). Apart from an explicit Save, nothing is
   written to the Floor's stored presets, and HX Edit and the app cannot use the USB link at the same time.
 * **Workbench &rarr; TONE3000 Publishable Key…** saves the key to
