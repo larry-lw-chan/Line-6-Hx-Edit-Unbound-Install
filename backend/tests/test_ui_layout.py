@@ -53,3 +53,20 @@ def test_the_bundler_stages_the_converter_flat_in_lib(tmp_path):
                            'recips_table.json', 'sasm.py', 'ssim.py'}
     assert {path.name for path in (tmp_path / 'lib').iterdir()} == set(copied)
     assert not (tmp_path / 'lib' / 'helix-lt-nam').exists()
+
+
+def test_the_build_bundle_lives_under_frontend_build():
+    import importlib.util
+    import json
+
+    frontend = REPO / 'frontend'
+    spec = importlib.util.spec_from_file_location('bundle_backend_output_test',
+                                                  frontend / 'scripts' / 'bundle-backend.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert module.BUNDLE_OUTPUT == frontend / 'build' / 'backend'
+    assert not (frontend / 'vendor').exists()
+    package = json.loads((frontend / 'package.json').read_text(encoding='utf-8'))
+    assert {'from': 'build/backend', 'to': 'backend'} in package['build']['extraResources']
+    assert '/frontend/build/backend/' in (REPO / '.gitignore').read_text(encoding='utf-8')

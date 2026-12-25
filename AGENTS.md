@@ -17,7 +17,7 @@ The Floor is optional to work here: the in-memory demo and the test suite run wi
 | `frontend/` | the Electron app: `src/` (main process, preload, `bridge.js` = the page's `window.chrome.webview` host, `backend.js` = the Python child-process supervisor, `library.js`, `paths.js`, `menu.js`, `live.js`, the TONE3000 key window), `test/` (node tests), and `scripts/` (`bundle-backend.py`, `build-macos.sh`, `build-windows.py`). |
 | `frontend/ui/` | all GUI assets. The standalone app serves `workbench.html` and `focus_view.html`; both load `pane_controls.js` and `floor_packs.js`, and the Workbench also loads `workbench_layout.js`. Their pictures live in `helix_model_icons/`, `focus_backgrounds/`, `nam_capture_icons/`, `nam_category_icons/` and `nav_images/`; `real_names.csv` supplies names. Old HX Edit-injected view files (`library_card.html`, `tone_card.html`, `tone_side.html`, `focus_view.js`, `nam_view.js`, `tone_view.js`, `target_binding.js`, …) remain in this folder but the standalone pages do not load them. The Python backend reads/serves the live page files through `backend/src/ui_assets.py` (a checkout's `frontend/ui`; `ui/` beside `src/` in the bundle). |
 | `backend/src/` | the Python backend only: every `.py`/`.pyw` module (`workbench_demo.py`, `floor_*.py`, `nam_*.py`, …). |
-| `backend/tests/` | the one pytest suite (417 tests collected; 394 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
+| `backend/tests/` | the one pytest suite (418 tests collected; 395 pass, 23 skip on this Mac) + node probes (`*_probe.cjs`), so Node must be on PATH (pytest is configured in the root `pyproject.toml`). `conftest.py` isolates every run from the player's data. |
 | `backend/requirements-dev.txt`, `backend/requirements-train.txt` | the dev packages (`msgpack`, `numpy`, `sounddevice`, `soundfile`, `pytest`, `pillow`) and the NAM training tools. |
 | `docs/` | the player docs: `README-WINDOWS.md`, `README-MACOS.md`, `CHANGES.md`, `FLOOR-SETUP.md`, `FLOOR-WORKFLOW.md`, `PRODUCT-VISION.md`, `OPTIMIZE-AB.md`, `README_UPSTREAM.md`, `NOTES-portable-runtime-fr.md`, `guide/` (EN/FR manuals, PDF + HTML) and `screenshots/` (the manual and README pictures, 39 screenshots + app icon). |
 | `backend/lib/` | the 9 bundled NAM converter files directly in this folder: `nam2ir.py`, `hx_ctl.py`, `hx_dfu_reboot.py`, `nam_lite.py`, `nam_pack.py`, `sasm.py`, `ssim.py`, `recips_table.json` and `LICENSE`. `backend/lib/helix-lt-nam-fit/` is a runtime clone, gitignored. |
@@ -61,7 +61,7 @@ as `lib/` beside `src/`. Keep that shape when you package.
 - The app is a standalone Electron app: there is no native platform layer and no HX Edit launcher/injection. The old
   C#/ObjC/Frida helpers (`frontend/platform`), `start-hx-edit-nam*`, and the native pane / TONE3000 browser drivers are
   gone. OS differences are limited to small capability branches (resource lookup, the libusb backend, data paths).
-- In a checkout the Electron app runs `backend/src` live (`frontend/src/paths.js`); `frontend/vendor/backend` is
+- In a checkout the Electron app runs `backend/src` live (`frontend/src/paths.js`); `frontend/build/backend` is
   gitignored build output from `frontend/scripts/bundle-backend.py`, only for the packaged app.
 
 ## Verified commands
@@ -70,7 +70,7 @@ Python: `.venv/bin/python` has `msgpack`, `pillow`, `numpy`, `pytest` (all of `r
 ones, which only the Floor features need).
 
 ```bash
-# one suite, no module-name clashes (pyproject.toml pins testpaths): 394 passed, 23 skipped on this Mac
+# one suite, no module-name clashes (pyproject.toml pins testpaths): 395 passed, 23 skipped on this Mac
 .venv/bin/python -m pytest -q --tb=no
 cd frontend && npm test                    # node --test: 40 pass
 node --check <file.js>                     # page JS (the inline <script> of workbench.html / focus_view.html must be cut out first)
@@ -79,14 +79,14 @@ HX_EDIT_RES="/Applications/Line6/HX Edit.app/Contents/Resources" .venv/bin/pytho
     backend/tests/test_floor_capture_set_contract.py -q                    # the Floor-tool contract: needs HX Edit's res
 ```
 
-The suite is green on this Mac (394 passed, 23 skipped at this checkout).
+The suite is green on this Mac (395 passed, 23 skipped at this checkout).
 
 Building: `bash frontend/scripts/build-macos.sh` (dmg) and `python frontend/scripts/build-windows.py` (NSIS
 installer, run on Windows) both bundle the Python runtime, and are what `.github/workflows/build-macos.yml` and
 `.github/workflows/build-windows.yml` run (both reusable). `.github/workflows/release.yml` runs on a `v*` tag: it calls
 both build workflows and publishes the installers on the GitHub Release. `bundle-backend.py` copies `backend/src`, `frontend/ui`, the converter and
 a uv Python runtime (macOS: bin/python3.13; Windows: python.exe + the libusb-package DLL), and
-installs the runtime packages (Windows: msgpack, Pillow, pyusb, libusb-package). Rebuilding the Electron bundle starts by deleting managed files in `frontend/vendor/backend`
+installs the runtime packages (Windows: msgpack, Pillow, pyusb, libusb-package). Rebuilding the Electron bundle starts by deleting managed files in `frontend/build/backend`
 (`clean()` in `bundle-backend.py`), so `--skip-runtime` wipes a runtime earlier runs bundled.
 
 This Mac has real HX Edit 3.82 data at `/Applications/Line6/HX Edit.app/Contents/Resources`
@@ -107,7 +107,7 @@ files use NUL-terminated keys: `focus_view._clean()` strips the trailing `\0`, `
   `src/` in the bundle). `ROOT`-relative folders inside `backend/src` are still looked up with `Path(__file__)`, so
   moving a Python module out of `src/` means fixing its asset lookups too.
 - **No firmware, installers, keys or art in commits.** `*.dmg`, `*.pkg`, `*Setup*.zip`, `HX-Edit-Unbound-Setup*.exe`,
-  `**/art/`, `**/settings.json`, `**/tone3000-publishable-key`, `frontend/node_modules/`, `frontend/vendor/` are
+  `**/art/`, `**/settings.json`, `**/tone3000-publishable-key`, `frontend/node_modules/`, `frontend/build/backend/` are
   gitignored (see `.gitignore`); big installers go to GitHub Releases.
 - `.gitattributes` keeps LF on `*.sh`/`*.command`/`*.yml` and CRLF on `*.bat`/`*.cmd`/`*.ps1`/`*.iss` — don't let an
   editor flip line endings on those.

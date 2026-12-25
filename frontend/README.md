@@ -26,13 +26,13 @@ backend keeps the offline demo session and the page's banner says why.
 | Pages and their pictures | `ui/` | `workbench.html`, `focus_view.html`, their JavaScript, the library/tone cards and the icon/background folders; the backend serves them from here (`../backend/src/ui_assets.py`) |
 | Menus | `src/menu.js` | File (library files, preset JSON, HLS), Workbench (Tuner, TONE3000 key, demo preset), View, Window, Help |
 | TONE3000 key window | `src/key.html`, `src/key-preload.js` | save or remove the Publishable Key; a saved key is never shown again |
-| Bundler | `scripts/bundle-backend.py` | builds `vendor/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
+| Bundler | `scripts/bundle-backend.py` | builds `build/backend`: Python runtime, `backend/src` + `frontend/ui`, converter |
 | Packager | `scripts/build-macos.sh`, `scripts/build-windows.py`, `scripts/after-pack.js` | `electron-builder` `.dmg` on macOS, the NSIS `.exe` on Windows (ad-hoc signed on macOS when no Developer ID is set) |
 
-### `vendor/backend` (packaged as `Contents/Resources/backend`)
+### `build/backend` (packaged as `Contents/Resources/backend`)
 
 ```
-vendor/backend/
+build/backend/
   runtime/           python-build-standalone 3.13.7 (installed with uv) + msgpack, Pillow, pyusb (libusb-package on
                      Windows); bin/python3.13 on macOS, python.exe on Windows
   src/               backend/src: the Python modules only (workbench_demo.py, focus_view.py, …)
@@ -53,11 +53,11 @@ npm start
 In a checkout the app uses, in order:
 
 * the backend sources in `../backend` — the live Python files, always (`backend/src`); the copy inside
-  `frontend/vendor/backend` is only for the packaged app (set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/vendor/backend"` to
+  `frontend/build/backend` is only for the packaged app (set `HX_EDIT_UNBOUND_BACKEND="$PWD/frontend/build/backend"` to
   run that bundled layout on purpose);
 * the GUI files in `ui/` — the pages, their JavaScript and pictures (`backend/src/ui_assets.py` finds them there, or
   `ui/` beside `src/` in the bundle);
-* the Python in `vendor/backend/runtime` if bundled, else a `.venv` in the project or in an existing install, else
+* the Python in `build/backend/runtime` if bundled, else a `.venv` in the project or in an existing install, else
   `python3` on the PATH — each checked for `msgpack` and `Pillow`;
 * HX Edit 3.82's `res` folder (`/Applications/Line6/HX Edit.app/Contents/Resources` and the usual places); if it is
   not there the app asks for it once and remembers the answer in `~/Library/Application Support/HX Edit Unbound/desktop.json`.
@@ -97,7 +97,7 @@ workflows can still be run by hand from the Actions tab.
 bash frontend/scripts/build-macos.sh
 ```
 
-It bundles the backend and its Python runtime into `frontend/vendor/backend`, then writes
+It bundles the backend and its Python runtime into `frontend/build/backend`, then writes
 `frontend/dist/HX-Edit-Unbound-<version>-mac-<arch>.dmg` (the `.app` also stays in `frontend/dist/mac-<arch>/`).
 Run it on the Mac whose architecture the app is for (`arm64` on Apple Silicon, `x64` on Intel; `HX_UNBOUND_ARCH=…`
 names it explicitly). Options pass through to the bundler: `--skip-runtime`, `--with-art`.

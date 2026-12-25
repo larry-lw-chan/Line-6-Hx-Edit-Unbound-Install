@@ -11,7 +11,7 @@
 
 # The Electron frontend (frontend/): dependencies, the bundled backend and its caches are built, not committed
 /frontend/node_modules/
-/frontend/vendor/
+/frontend/build/backend/
 /frontend/.cache/
 /frontend/build/icon.icns
 

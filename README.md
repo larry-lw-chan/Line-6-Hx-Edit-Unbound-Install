@@ -112,9 +112,10 @@ HX Unbound Floor firmware built on Line 6's 3.80.0 firmware:
 
 The app's source is the Electron frontend in [`frontend/`](frontend/) and the one Python backend in [`backend/`](backend/).
 The 9 converter files are in [`backend/lib/`](backend/lib/) and are staged as `lib/` beside `src/` in the packaged app.
+The generated backend bundle is written to the ignored `frontend/build/backend/` folder.
 
 ```bash
-.venv/bin/python -m pytest -q              # 394 passed, 23 skipped (417 collected) on this Mac
+.venv/bin/python -m pytest -q              # 395 passed, 23 skipped (418 collected) on this Mac
 cd frontend && npm test                    # 40 Node tests
 bash frontend/scripts/build-macos.sh       # macOS .dmg
 python frontend/scripts/build-windows.py   # Windows NSIS .exe, run on Windows

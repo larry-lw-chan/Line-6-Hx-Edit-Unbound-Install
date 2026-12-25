@@ -46,7 +46,7 @@
     ],
     "extraResources": [
       {
-        "from": "vendor/backend",
+        "from": "build/backend",
         "to": "backend"
       }
     ],

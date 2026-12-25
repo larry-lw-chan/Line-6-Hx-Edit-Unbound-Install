@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build the macOS desktop app: frontend/vendor/backend (Python runtime + the Workbench backend), the app icon, then
+# Build the macOS desktop app: frontend/build/backend (Python runtime + the Workbench backend), the app icon, then
 # electron-builder's .dmg installer in frontend/dist. Run on the Mac whose architecture the app is for (arm64 or x64).
 #
 #   bash frontend/scripts/build-macos.sh                       # the host's architecture

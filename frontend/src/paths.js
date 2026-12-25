@@ -19,9 +19,9 @@ function repoRoot() {
   return path.resolve(__dirname, '..', '..');
 }
 
-/** The bundled backend (frontend/vendor/backend, built by scripts/bundle-backend.py) when this checkout has one. */
+/** The bundled backend (frontend/build/backend, built by scripts/bundle-backend.py) when this checkout has one. */
 function bundledBackend(root = repoRoot()) {
-  const candidate = path.join(root, 'frontend', 'vendor', 'backend');
+  const candidate = path.join(root, 'frontend', 'build', 'backend');
   return fs.existsSync(path.join(candidate, 'src', 'workbench_demo.py')) ? candidate : null;
 }
 
@@ -30,7 +30,7 @@ function bundledBackend(root = repoRoot()) {
  * JS and pictures) sits beside it; in a checkout that folder is `frontend/ui` and `backend/src/ui_assets.py` resolves
  * either layout. art/ sits beside it for the optional picture pack; the 9 converter files live directly in the
  * backend/lib/ folder. In a checkout that is backend/ — the sources themselves,
- * never the copy inside frontend/vendor/backend (its runtime is used when bundled, but its src/ is a build-time copy
+ * never the copy inside frontend/build/backend (its runtime is used when bundled, but its src/ is a build-time copy
  * and would go stale as soon as the sources change); to run the bundled layout on purpose, point
  * HX_EDIT_UNBOUND_BACKEND at it. In the packaged app it is Contents/Resources/backend.
  */
@@ -65,7 +65,7 @@ function locate(command, { env = process.env, platform = process.platform } = {}
 }
 
 /**
- * The Pythons to try, in order: a bundled runtime (the app's own, or frontend/vendor/backend's in a checkout), then a
+ * The Pythons to try, in order: a bundled runtime (the app's own, or frontend/build/backend's in a checkout), then a
  * virtual environment a developer or an existing macOS install made, then the system's python3.
  */
 function pythonCandidates({ packaged = false, resourcesPath = process.resourcesPath, root = repoRoot(), env = process.env, platform = process.platform, home = os.homedir() } = {}) {
@@ -77,7 +77,7 @@ function pythonCandidates({ packaged = false, resourcesPath = process.resourcesP
   const windows = platform === 'win32';
   const runtimes = [];
   if (packaged) runtimes.push(path.join(resourcesPath, 'backend', 'runtime'));
-  runtimes.push(path.join(root, 'frontend', 'vendor', 'backend', 'runtime'));
+  runtimes.push(path.join(root, 'frontend', 'build', 'backend', 'runtime'));
   for (const runtime of runtimes) {
     if (windows) add(path.join(runtime, 'python.exe'), 'bundled runtime');
     else {

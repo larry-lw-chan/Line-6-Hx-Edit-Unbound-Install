@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Windows desktop app: frontend/vendor/backend (Windows Python runtime + the Workbench backend), then
+"""Build the Windows desktop app: frontend/build/backend (Windows Python runtime + the Workbench backend), then
 electron-builder's NSIS installer in frontend/dist. Run on a Windows x64 machine, like build-macos.sh on a Mac.
 
     python scripts\\build-windows.py

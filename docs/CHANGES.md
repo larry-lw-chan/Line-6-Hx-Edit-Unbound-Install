@@ -1,3 +1,10 @@
+# Modifications — generated backend bundle lives in frontend/build
+
+- Removed the stale, ignored `frontend/vendor/` build output.
+- `frontend/scripts/bundle-backend.py` now defaults to `frontend/build/backend`; `frontend/src/paths.js`,
+  `frontend/package.json` `extraResources`, the platform build scripts, tests and docs use the same path.
+- `.gitignore` ignores `frontend/build/backend/` while keeping the tracked app icons in `frontend/build/`.
+
 # Modifications — converter files live in backend/lib
 
 - Moved the 9 converter files from top-level `lib/` to `backend/lib/`; there is no top-level `lib/` now.

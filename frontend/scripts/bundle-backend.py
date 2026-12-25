@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Bundle the Workbench backend and its own Python runtime into frontend/vendor/backend.
+"""Bundle the Workbench backend and its own Python runtime into frontend/build/backend.
 
 The desktop app runs the same Python backend the macOS scripts run (backend/src: workbench_demo.py, focus_view.py, ...)
 with a Python runtime of its own, so the packaged app is self-contained: no system Python, no pip, no browser.
 
 Layout (frontend/src/paths.js and frontend/src/backend.js read the same paths under Contents/Resources/backend):
 
-    frontend/vendor/backend/
+    frontend/build/backend/
       runtime/                 python-build-standalone (installed with uv): bin/python3.13 on macOS, python.exe on
                                Windows, and its lib/ or Lib/
       src/                     backend/src: the Python modules
@@ -36,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 FRONTEND = HERE.parent
 REPO = FRONTEND.parent
 BACKEND = REPO / "backend"
+BUNDLE_OUTPUT = FRONTEND / "build" / "backend"
 
 # The Python runtime the app carries (python-build-standalone, installed with uv).
 PYTHON_VERSION = "3.13.7"
@@ -190,8 +191,8 @@ def copy_art(output: Path) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--output", type=Path, default=FRONTEND / "vendor" / "backend",
-                        help="bundle folder (default: frontend/vendor/backend)")
+    parser.add_argument("--output", type=Path, default=BUNDLE_OUTPUT,
+                        help="bundle folder (default: frontend/build/backend)")
     parser.add_argument("--arch", choices=("arm64", "x64"), default=default_arch(), help="architecture of the app")
     parser.add_argument("--skip-runtime", action="store_true",
                         help="do not bundle a Python runtime (the app then uses a Python already present)")
